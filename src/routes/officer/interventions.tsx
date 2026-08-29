@@ -23,7 +23,7 @@ export const Route = createFileRoute("/officer/interventions")({
 
 export function OfficerInterventionsPage() {
   const { officer } = useOfficer();
-  const [interventionsList, setInterventionsList] = useState(initialInterventions);
+  const [interventionsList, setInterventionsList] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [newOwner, setNewOwner] = useState("Field team A");
   const [newDue, setNewDue] = useState("Tomorrow");

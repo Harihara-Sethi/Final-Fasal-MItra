@@ -90,6 +90,7 @@ export function FarmerForm({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+
   // Available districts based on selected state
   const availableDistricts = DISTRICTS_BY_STATE[formData.state] || [
     "Kolhapur",
@@ -295,8 +296,7 @@ export function FarmerForm({
               <div>
                 <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   <span className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-leaf" /> Mobile Number (10
-                    Digits) *
+                    <Phone className="h-4 w-4 text-leaf" /> Mobile Number (10 Digits) *
                   </span>
                   <span className="text-[11px] font-semibold text-primary">
                     {formData.phone.replace(/\D/g, "").length}/10 digits
@@ -359,8 +359,7 @@ export function FarmerForm({
                     "Registering Account..."
                   ) : (
                     <>
-                      <UserCheck className="h-4 w-4" /> Sign Up & Register
-                      Account →
+                      <UserCheck className="h-4 w-4" /> Sign Up & Register Account →
                     </>
                   )}
                 </Btn>

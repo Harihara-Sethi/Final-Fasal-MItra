@@ -56,3 +56,56 @@ VITE_FIREBASE_APP_ID=1:778063357619:web:8b038bad5b19a1bcd7b2c6
 
 - **Favicon**: Served live from `/fasal-mitra-logo.png` & `/favicon.png`.
 - **Brand Logo**: Uses `src/assets/fasal-mitra-logo.png` across all app shell navigation headers.
+
+---
+
+## 📱 Firebase Phone (OTP) Authentication Setup Steps
+
+To enable real SMS/OTP authentication using Firebase Phone Auth in production, follow these steps:
+
+### 1. Enable Phone Auth in Firebase Console
+1. Go to the [Firebase Console](https://console.firebase.google.com/).
+2. Select your project: `fasal-officer` (or your corresponding farmer project).
+3. In the left sidebar, click **Build** -> **Authentication**.
+4. Go to the **Sign-in method** tab.
+5. Under **Additional providers**, click **Phone** and toggle **Enable**.
+6. (Optional) Under **Phone numbers for testing**, you can add mock numbers (e.g. `+91 9999999999` with code `123456`) for local testing.
+7. Click **Save**.
+
+### 2. Configure Firebase Recaptcha Verifier in Code
+Firebase requires a ReCAPTCHA verifier to prevent spam before sending SMS.
+```typescript
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
+
+const auth = getAuth();
+const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+  size: 'invisible',
+  callback: (response) => {
+    // reCAPTCHA solved, allow signInWithPhoneNumber.
+  }
+});
+```
+
+### 3. Trigger SMS Verification Code
+```typescript
+const phoneNumber = "+91" + raw10DigitPhone;
+signInWithPhoneNumber(auth, phoneNumber, recaptchaVerifier)
+  .then((confirmationResult) => {
+    // Save confirmationResult to state
+    window.confirmationResult = confirmationResult;
+  }).catch((error) => {
+    console.error("SMS dispatch failed:", error);
+  });
+```
+
+### 4. Verify Entered OTP Code
+```typescript
+const code = "123456"; // 6-digit entered by farmer
+window.confirmationResult.confirm(code)
+  .then((result) => {
+    const user = result.user;
+    console.log("Farmer authenticated successfully!", user.uid);
+  }).catch((error) => {
+    console.error("Incorrect OTP code entered.");
+  });
+```

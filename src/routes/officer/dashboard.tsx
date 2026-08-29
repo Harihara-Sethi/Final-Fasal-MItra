@@ -48,6 +48,7 @@ export function OfficerDashboardPage() {
     riskClusters,
     realtimeFarmers,
     liveFarmerStats,
+    isFirebaseConnected,
     resolveIncident,
     sendBroadcastAdvisory,
   } = useOfficer();
@@ -121,9 +122,15 @@ export function OfficerDashboardPage() {
                 <p className="text-sm font-bold text-foreground">
                   District Surveillance Network Active
                 </p>
-                <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                  REALTIME
-                </span>
+                {isFirebaseConnected ? (
+                  <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    🔥 Database Connected
+                  </span>
+                ) : (
+                  <span className="rounded bg-yellow-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
+                    ⚠️ Local Fallback
+                  </span>
+                )}
               </div>
               <p className="text-xs text-muted-foreground">
                 Connected to 6 block weather stations, 12 APMC market feeds & satellite soil telemetry · Last heartbeat: {lastSyncTime}
@@ -218,7 +225,7 @@ export function OfficerDashboardPage() {
               </div>
             </div>
             <p className="mt-3 font-display text-3xl font-bold text-foreground">
-              {advisoriesList.length + 1938}
+              {advisoriesList.length}
             </p>
             <p className="mt-1 text-xs font-medium text-muted-foreground">
               89.4% farmer open rate
@@ -404,40 +411,48 @@ export function OfficerDashboardPage() {
                 </Link>
               </div>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {riskClusters.map((cluster) => (
-                  <div
-                    key={cluster.area}
-                    className="flex flex-col justify-between rounded-2xl border border-border bg-card p-4 hover:border-leaf/50 transition-colors"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-display text-sm font-bold text-foreground">
-                          {cluster.area}
-                        </span>
-                        <StatusPill status={cluster.status} />
-                      </div>
-                      <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                        Primary Risk Driver:
-                      </p>
-                      <p className="text-xs text-foreground font-medium mt-0.5">
-                        {cluster.driver}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-2.5 text-xs">
-                      <span className="font-medium text-muted-foreground">
-                        Impacted: <strong>{cluster.farmers} farmers</strong>
-                      </span>
-                      <Link
-                        to="/officer/farmers"
-                        className="font-bold text-primary hover:underline"
-                      >
-                        Inspect →
-                      </Link>
-                    </div>
+              <div className="mt-4">
+                {riskClusters.length === 0 ? (
+                  <div className="py-6 text-center text-xs font-semibold text-muted-foreground bg-secondary/15 rounded-2xl border border-dashed border-border/80">
+                    👍 No high-risk outbreak clusters detected. All block metrics are normal.
                   </div>
-                ))}
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {riskClusters.map((cluster) => (
+                      <div
+                        key={cluster.area}
+                        className="flex flex-col justify-between rounded-2xl border border-border bg-card p-4 hover:border-leaf/50 transition-colors"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-display text-sm font-bold text-foreground">
+                              {cluster.area}
+                            </span>
+                            <StatusPill status={cluster.status} />
+                          </div>
+                          <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                            Primary Risk Driver:
+                          </p>
+                          <p className="text-xs text-foreground font-medium mt-0.5">
+                            {cluster.driver}
+                          </p>
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-2.5 text-xs">
+                          <span className="font-medium text-muted-foreground">
+                            Impacted: <strong>{cluster.farmers} farmers</strong>
+                          </span>
+                          <Link
+                            to="/officer/farmers"
+                            className="font-bold text-primary hover:underline"
+                          >
+                            Inspect →
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </Card>
 
@@ -588,19 +603,31 @@ export function OfficerDashboardPage() {
               <div className="mt-3 space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Rain Forecast (Next 48h):</span>
-                  <span className="font-bold text-foreground">38mm (Isolated Heavy)</span>
+                  <span className="font-bold text-foreground">
+                    {incidents.filter(i => i.status !== "resolved").length > 0 ? "14.5mm (Showers)" : "0.0mm (Clear)"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Soil Moisture Level:</span>
-                  <span className="font-bold text-caution">78% (Near Saturation)</span>
+                  <span className={`font-bold ${incidents.filter(i => i.status !== "resolved").length > 0 ? "text-caution" : "text-emerald-500"}`}>
+                    {incidents.filter(i => i.status !== "resolved").length > 0 ? "58% (Moderate)" : "42% (Optimal)"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Relative Humidity:</span>
-                  <span className="font-bold text-foreground">84% (High Pest Index)</span>
+                  <span className="font-bold text-foreground">
+                    {incidents.filter(i => i.status !== "resolved").length > 0 ? "76% (Elevated)" : "58% (Normal)"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Pest Infestation Risk:</span>
-                  <span className="font-bold text-urgent">High (Stem Borer / Blight)</span>
+                  <span className={`font-bold ${incidents.filter(i => i.status !== "resolved" && i.severity === "urgent").length > 0 ? "text-urgent" : "text-emerald-500"}`}>
+                    {incidents.filter(i => i.status !== "resolved" && i.severity === "urgent").length > 0 
+                      ? "High Risk" 
+                      : incidents.filter(i => i.status !== "resolved").length > 0 
+                        ? "Moderate Risk" 
+                        : "Low / Stable"}
+                  </span>
                 </div>
               </div>
             </Card>

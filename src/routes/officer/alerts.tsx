@@ -48,10 +48,10 @@ export function OfficerAlertsPage() {
               <Bug className="h-5 w-5 text-urgent" />
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-foreground">
-              Shirol Block (420 Farmers)
+              {riskClusters.length > 0 ? `${riskClusters[0].area}` : "No Outbreaks"}
             </p>
-            <p className="text-xs text-urgent mt-1">
-              Stem Fly epidemic + sharp soybean price drop
+            <p className="text-xs text-urgent mt-1 font-semibold">
+              {riskClusters.length > 0 ? `${riskClusters[0].driver}` : "All talukas reporting safe conditions"}
             </p>
           </Card>
 
@@ -63,10 +63,10 @@ export function OfficerAlertsPage() {
               <CloudRain className="h-5 w-5 text-caution" />
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-foreground">
-              Hatkanangale (310 Farmers)
+              {riskClusters.length > 1 ? `${riskClusters[1].area}` : "All Zones Stable"}
             </p>
-            <p className="text-xs text-caution mt-1">
-              Canal water turn delay in sugarcane belt
+            <p className="text-xs text-caution mt-1 font-semibold">
+              {riskClusters.length > 1 ? `${riskClusters[1].driver}` : "Telemetry index within safe bounds"}
             </p>
           </Card>
 
@@ -78,10 +78,10 @@ export function OfficerAlertsPage() {
               <ShieldAlert className="h-5 w-5 text-primary" />
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-foreground">
-              4 Field Teams Deployed
+              {incidents.filter(i => i.status === "resolved").length} Resolved Tasks
             </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Bio-pesticide distribution underway
+            <p className="text-xs text-muted-foreground mt-1 font-semibold">
+              {incidents.filter(i => i.status !== "resolved").length} pending response queue
             </p>
           </Card>
         </div>

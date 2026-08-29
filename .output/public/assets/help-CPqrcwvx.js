@@ -1,1 +1,0 @@
-import{Et as e,Ot as t,W as n}from"./sprout-Ca3VnK1c.js";import{n as r}from"./user-BC6Q2hj0.js";import{t as i}from"./schemes-FrvHIEB_.js";var a=t(e()),o=n();function s(){let e=r();return(0,a.useEffect)(()=>{e({to:`/farmer/schemes`}).catch(()=>{})},[e]),(0,o.jsx)(i,{})}export{s as component};

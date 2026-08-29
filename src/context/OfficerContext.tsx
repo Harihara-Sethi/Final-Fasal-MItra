@@ -82,8 +82,8 @@ export interface RealtimeFarmerRecord {
 }
 
 const LOCAL_STORAGE_OFFICER_KEY = "fasal_mitra_officer_profile";
-const LOCAL_STORAGE_INCIDENTS_KEY = "fasal_mitra_officer_incidents";
-const LOCAL_STORAGE_ADVISORIES_KEY = "fasal_mitra_officer_advisories";
+const LOCAL_STORAGE_INCIDENTS_KEY = "fasal_mitra_officer_real_incidents";
+const LOCAL_STORAGE_ADVISORIES_KEY = "fasal_mitra_officer_real_advisories";
 
 const defaultOfficerState: OfficerProfile = {
   id: "officer_kulkarni",
@@ -182,32 +182,9 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
   const [officer, setOfficer] = useState<OfficerProfile>(defaultOfficerState);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
-  const [incidents, setIncidents] = useState<DistressIncident[]>(initialIncidents);
+  const [incidents, setIncidents] = useState<DistressIncident[]>([]);
   const [liveFarmersFromStorage, setLiveFarmersFromStorage] = useState<FarmerProfile[]>([]);
-  const [advisoriesList, setAdvisoriesList] = useState<BroadcastAdvisory[]>([
-    {
-      id: "ADV-01",
-      title: "Delay chemical spraying for 48 hours",
-      message: "Heavy isolated rain forecast across Shirol and Hatkanangale. Delay pesticide applications.",
-      targetBlock: "Shirol, Hatkanangale",
-      targetCrop: "All Crops",
-      recipientCount: 3200,
-      priority: "urgent",
-      sentAt: "Today, 08:30 AM",
-      status: "delivered",
-    },
-    {
-      id: "ADV-02",
-      title: "Leaf folder prevention steps",
-      message: "Apply Trichogramma cards or recommended bio-agents to safeguard paddy crops.",
-      targetBlock: "Shirol",
-      targetCrop: "Paddy",
-      recipientCount: 420,
-      priority: "normal",
-      sentAt: "Yesterday, 04:15 PM",
-      status: "delivered",
-    },
-  ]);
+  const [advisoriesList, setAdvisoriesList] = useState<BroadcastAdvisory[]>([]);
 
   // Load all registered farmers from localStorage registry
   const loadLocalRegisteredFarmers = () => {
@@ -232,11 +209,20 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
       }
       const savedIncidents = localStorage.getItem(LOCAL_STORAGE_INCIDENTS_KEY);
       if (savedIncidents) {
-        setIncidents(JSON.parse(savedIncidents));
+        const parsed: DistressIncident[] = JSON.parse(savedIncidents);
+        const cleanParsed = parsed.filter((inc) => 
+          !["INC-901", "INC-902", "INC-903", "INC-904", "INC-2041", "INC-900"].includes(inc.id) &&
+          !["dattatraya shinde", "ramesh jadhav", "anita kamble", "vijay more", "ananda patil"].includes(inc.farmerName?.toLowerCase())
+        );
+        setIncidents(cleanParsed);
       }
       const savedAdvisories = localStorage.getItem(LOCAL_STORAGE_ADVISORIES_KEY);
       if (savedAdvisories) {
-        setAdvisoriesList(JSON.parse(savedAdvisories));
+        const parsedAdv: BroadcastAdvisory[] = JSON.parse(savedAdvisories);
+        const cleanAdv = parsedAdv.filter((adv) => 
+          !["ADV-01", "ADV-02", "ADV-03", "ADV-04"].includes(adv.id)
+        );
+        setAdvisoriesList(cleanAdv);
       }
     } catch (e) {
       console.error("Failed to load officer session:", e);
@@ -296,35 +282,34 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
     try {
       // Listen to incidents collection
       const unsubIncidents = onSnapshot(collection(db, "incidents"), (snapshot) => {
-        if (snapshot.empty) {
-          // Pre-seed Firestore if collection is empty
-          initialIncidents.forEach((inc) => {
-            setDoc(doc(db, "incidents", inc.id), inc).catch(() => {});
-          });
-        } else {
-          const list: DistressIncident[] = [];
-          snapshot.forEach((doc) => {
-            list.push(doc.data() as DistressIncident);
-          });
-          // Sort by id descending so newest incidents are first
-          setIncidents(list.sort((a, b) => b.id.localeCompare(a.id)));
-        }
+        const list: DistressIncident[] = [];
+        snapshot.forEach((doc) => {
+          list.push(doc.data() as DistressIncident);
+        });
+        
+        // Filter out mock incidents
+        const cleanList = list.filter((inc) => 
+          !["INC-901", "INC-902", "INC-903", "INC-904", "INC-2041", "INC-900"].includes(inc.id) &&
+          !["dattatraya shinde", "ramesh jadhav", "anita kamble", "vijay more", "ananda patil"].includes(inc.farmerName?.toLowerCase())
+        );
+
+        // Sort by id descending so newest incidents are first
+        setIncidents(cleanList.sort((a, b) => b.id.localeCompare(a.id)));
       });
 
       // Listen to advisories collection
       const unsubAdvisories = onSnapshot(collection(db, "advisories"), (snapshot) => {
-        if (snapshot.empty) {
-          // Pre-seed Firestore if collection is empty
-          advisoriesList.forEach((adv) => {
-            setDoc(doc(db, "advisories", adv.id), adv).catch(() => {});
-          });
-        } else {
-          const list: BroadcastAdvisory[] = [];
-          snapshot.forEach((doc) => {
-            list.push(doc.data() as BroadcastAdvisory);
-          });
-          setAdvisoriesList(list.sort((a, b) => b.id.localeCompare(a.id)));
-        }
+        const list: BroadcastAdvisory[] = [];
+        snapshot.forEach((doc) => {
+          list.push(doc.data() as BroadcastAdvisory);
+        });
+
+        // Filter out mock advisories
+        const cleanAdv = list.filter((adv) => 
+          !["ADV-01", "ADV-02", "ADV-03", "ADV-04"].includes(adv.id)
+        );
+
+        setAdvisoriesList(cleanAdv.sort((a, b) => b.id.localeCompare(a.id)));
       });
 
       return () => {
@@ -385,25 +370,7 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    // 3. Add baseline district farmers
-    initialOfficerFarmers.forEach((of) => {
-      if (!records.find((r) => r.name.toLowerCase() === of.name.toLowerCase())) {
-        records.push({
-          id: of.id,
-          name: of.name,
-          phone: "+91 98220 " + of.id.slice(-4),
-          village: of.village,
-          district: officer.district,
-          state: officer.state,
-          crop: of.crop,
-          cropStage: "Growth",
-          farmSize: "5 Acres",
-          status: of.status,
-          statusLabel: of.status === "urgent" ? "Pest Threat" : of.status === "caution" ? "Water Stress" : "Normal",
-          source: "network",
-        });
-      }
-    });
+    // 3. (REMOVED baseline mock farmers)
 
     return records;
   })();
@@ -429,7 +396,7 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => b.count - a.count);
 
     return {
-      totalMonitored: 12480 + liveFarmersFromStorage.length + (activeFarmer?.name ? 1 : 0),
+      totalMonitored: realtimeFarmers.length,
       urgentCount: urgent,
       cautionCount: caution,
       safeCount: safe,
@@ -438,32 +405,76 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
   })();
 
   // Dynamic District Stats
-  const dynamicDistrictStats = [
-    {
-      label: "Farmers covered",
-      value: liveFarmerStats.totalMonitored.toLocaleString("en-IN"),
-      hint: `+${312 + liveFarmersFromStorage.length} active in ${officer.district}`,
-    },
-    {
-      label: "Active alerts",
-      value: String(liveFarmerStats.urgentCount + liveFarmerStats.cautionCount + 22),
-      hint: `${liveFarmerStats.urgentCount + 4} need action today`,
-    },
-    {
-      label: "High-risk clusters",
-      value: "4",
-      hint: "Shirol, Hatkanangale",
-    },
-    {
-      label: "Advisories sent",
-      value: String(1940 + advisoriesList.length - 2),
-      hint: "This week",
-    },
-  ];
+  const dynamicDistrictStats = (() => {
+    const activeIncidentsCount = incidents.filter((i) => i.status !== "resolved").length;
+    const urgentCount = incidents.filter((i) => i.status === "urgent" && i.status !== "resolved").length;
+    
+    // Compute unique villages with active threats
+    const activeVillages = new Set(
+      incidents.filter((i) => i.status !== "resolved").map((i) => i.village)
+    );
+
+    return [
+      {
+        label: "Farmers covered",
+        value: String(liveFarmerStats.totalMonitored),
+        hint: `${liveFarmersFromStorage.length} live database records`,
+      },
+      {
+        label: "Active alerts",
+        value: String(activeIncidentsCount),
+        hint: `${urgentCount} marked urgent priority`,
+      },
+      {
+        label: "High-risk clusters",
+        value: String(activeVillages.size),
+        hint: Array.from(activeVillages).slice(0, 2).join(", ") || "None currently",
+      },
+      {
+        label: "Advisories sent",
+        value: String(advisoriesList.length),
+        hint: "Broadcasted to district",
+      },
+    ];
+  })();
+
+  // Dynamic Risk Clusters derived from active Ground Incidents
+  const dynamicRiskClusters = (() => {
+    const clustersMap: Record<string, { area: string; driver: string; status: "urgent" | "caution" | "safe"; farmers: number }> = {};
+
+    incidents.filter((inc) => inc.status !== "resolved").forEach((inc) => {
+      const location = inc.block || inc.village || "Unknown Block";
+      if (!clustersMap[location]) {
+        clustersMap[location] = {
+          area: `${location} Outbreak`,
+          driver: `${inc.issue.slice(0, 32)}... (${inc.crop})`,
+          status: inc.severity || "caution",
+          farmers: 1,
+        };
+      } else {
+        clustersMap[location].farmers++;
+        if (inc.severity === "urgent") {
+          clustersMap[location].status = "urgent";
+        }
+      }
+    });
+
+    return Object.values(clustersMap);
+  })();
 
   const getOfficerAuthEmail = (identifier: string) => {
     if (identifier.includes("@")) return identifier;
-    const clean = identifier.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+    
+    const digits = identifier.replace(/\D/g, "");
+    let clean = "";
+    if (digits.length === 10) {
+      clean = digits;
+    } else if (digits.length === 12 && digits.startsWith("91")) {
+      clean = digits.slice(2);
+    } else {
+      clean = identifier.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+    }
+    
     return `officer_${clean || "demo"}@fasalmitra.gov.in`;
   };
 
@@ -488,6 +499,14 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
     setIsAuthenticated(true);
     try {
       localStorage.setItem(LOCAL_STORAGE_OFFICER_KEY, JSON.stringify(newProfile));
+      
+      // Save to all officers registry for offline/local verification
+      const raw = localStorage.getItem("fasal_officers_registry");
+      const list = raw ? JSON.parse(raw) : [];
+      if (!list.find((o: any) => o.email === newProfile.email || o.officerId === newProfile.officerId)) {
+        list.push(newProfile);
+        localStorage.setItem("fasal_officers_registry", JSON.stringify(list));
+      }
     } catch (e) {
       console.warn("LocalStorage save warning:", e);
     }
@@ -592,16 +611,28 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // Fallback: Create active session for the officer ID provided
-    const dynamicProfile: OfficerProfile = {
-      ...defaultOfficerState,
-      officerId: trimmed.toUpperCase(),
-      name: trimmed.includes("@") ? trimmed.split("@")[0] : `Officer (${trimmed})`,
-    };
-    setOfficer(dynamicProfile);
-    setIsAuthenticated(true);
-    localStorage.setItem(LOCAL_STORAGE_OFFICER_KEY, JSON.stringify(dynamicProfile));
-    return true;
+    // Try Local Registry Fallback for registered accounts
+    try {
+      const raw = localStorage.getItem("fasal_officers_registry");
+      const list = raw ? JSON.parse(raw) : [];
+      const match = list.find(
+        (o: any) =>
+          o.officerId?.toLowerCase() === trimmed.toLowerCase() ||
+          o.email?.toLowerCase() === email.toLowerCase() ||
+          o.phone?.replace(/\D/g, "") === trimmed.replace(/\D/g, "")
+      );
+      if (match) {
+        setOfficer(match);
+        setIsAuthenticated(true);
+        localStorage.setItem(LOCAL_STORAGE_OFFICER_KEY, JSON.stringify(match));
+        return true;
+      }
+    } catch (e) {
+      console.warn("Local officers registry lookup failed:", e);
+    }
+
+    // Reject unknown accounts - no fallback sign-in allowed
+    return false;
   };
 
   const logoutOfficer = () => {
@@ -679,7 +710,7 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
         realtimeFarmers,
         advisoriesList,
         districtStats: dynamicDistrictStats,
-        riskClusters: initialRiskClusters,
+        riskClusters: dynamicRiskClusters,
         liveFarmerStats,
         loginOfficer,
         registerOfficer,
