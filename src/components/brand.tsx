@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import logoImg from "@/assets/fasal-mitra-logo.png";
+import logoImg from "@/assets/Final_logo.png";
 
 export function Logo({
   size = 44,

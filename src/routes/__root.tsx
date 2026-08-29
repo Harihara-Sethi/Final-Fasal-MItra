@@ -13,7 +13,6 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { FarmerProvider } from "@/context/FarmerContext";
 import { OfficerProvider } from "@/context/OfficerContext";
-import logo from "@/assets/fasal-mitra-logo.png.asset.json";
 
 function NotFoundComponent() {
   return (
@@ -98,9 +97,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           rel: "stylesheet",
           href: appCss,
         },
-        { rel: "icon", href: "/fasal-mitra-logo.png", type: "image/png" },
+        { rel: "icon", href: "/Final_logo.png", type: "image/png" },
         { rel: "shortcut icon", href: "/favicon.png", type: "image/png" },
-        { rel: "apple-touch-icon", href: "/fasal-mitra-logo.png" },
+        { rel: "apple-touch-icon", href: "/Final_logo.png" },
       ],
     }),
     shellComponent: RootShell,

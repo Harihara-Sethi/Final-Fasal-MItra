@@ -5,7 +5,7 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { doc, getDoc, setDoc, collection, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -289,6 +289,53 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Firestore Realtime snapshot listener for incidents & advisories
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db) return;
+
+    try {
+      // Listen to incidents collection
+      const unsubIncidents = onSnapshot(collection(db, "incidents"), (snapshot) => {
+        if (snapshot.empty) {
+          // Pre-seed Firestore if collection is empty
+          initialIncidents.forEach((inc) => {
+            setDoc(doc(db, "incidents", inc.id), inc).catch(() => {});
+          });
+        } else {
+          const list: DistressIncident[] = [];
+          snapshot.forEach((doc) => {
+            list.push(doc.data() as DistressIncident);
+          });
+          // Sort by id descending so newest incidents are first
+          setIncidents(list.sort((a, b) => b.id.localeCompare(a.id)));
+        }
+      });
+
+      // Listen to advisories collection
+      const unsubAdvisories = onSnapshot(collection(db, "advisories"), (snapshot) => {
+        if (snapshot.empty) {
+          // Pre-seed Firestore if collection is empty
+          advisoriesList.forEach((adv) => {
+            setDoc(doc(db, "advisories", adv.id), adv).catch(() => {});
+          });
+        } else {
+          const list: BroadcastAdvisory[] = [];
+          snapshot.forEach((doc) => {
+            list.push(doc.data() as BroadcastAdvisory);
+          });
+          setAdvisoriesList(list.sort((a, b) => b.id.localeCompare(a.id)));
+        }
+      });
+
+      return () => {
+        unsubIncidents();
+        unsubAdvisories();
+      };
+    } catch (e) {
+      console.warn("Firestore incidents/advisories listener error:", e);
+    }
+  }, []);
+
   // Combine live farmers, active farmer, and baseline mock farmers into real-time records
   const realtimeFarmers: RealtimeFarmerRecord[] = (() => {
     const records: RealtimeFarmerRecord[] = [];
@@ -529,6 +576,17 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
           localStorage.setItem(LOCAL_STORAGE_OFFICER_KEY, JSON.stringify(profile));
           return true;
         }
+
+        // Secondary lookup: Query by email field
+        const q = query(collection(db, "officers"), where("email", "==", email));
+        const qSnap = await getDocs(q);
+        if (!qSnap.empty) {
+          const profile = qSnap.docs[0].data() as OfficerProfile;
+          setOfficer(profile);
+          setIsAuthenticated(true);
+          localStorage.setItem(LOCAL_STORAGE_OFFICER_KEY, JSON.stringify(profile));
+          return true;
+        }
       } catch (dbErr) {
         console.warn("Firestore lookup failed:", dbErr);
       }
@@ -559,19 +617,32 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
   };
 
   const resolveIncident = (incidentId: string, actionNote?: string) => {
+    const updatedNote = actionNote || "Intervention dispatched and advisory pushed.";
     setIncidents((prev) => {
       const updated = prev.map((inc) =>
         inc.id === incidentId
           ? {
               ...inc,
               status: "resolved" as const,
-              actionTaken: actionNote || "Intervention dispatched and advisory pushed.",
+              actionTaken: updatedNote,
             }
           : inc
       );
       localStorage.setItem(LOCAL_STORAGE_INCIDENTS_KEY, JSON.stringify(updated));
       return updated;
     });
+
+    if (isFirebaseConfigured && db) {
+      const incidentRef = doc(db, "incidents", incidentId);
+      setDoc(
+        incidentRef,
+        {
+          status: "resolved",
+          actionTaken: updatedNote,
+        },
+        { merge: true }
+      ).catch((err) => console.warn("Failed to resolve incident in Firestore:", err));
+    }
   };
 
   const sendBroadcastAdvisory = (
@@ -588,6 +659,13 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(LOCAL_STORAGE_ADVISORIES_KEY, JSON.stringify(updated));
       return updated;
     });
+
+    if (isFirebaseConfigured && db) {
+      const advisoryRef = doc(db, "advisories", newAdv.id);
+      setDoc(advisoryRef, newAdv).catch((err) =>
+        console.warn("Failed to save advisory in Firestore:", err)
+      );
+    }
   };
 
   return (

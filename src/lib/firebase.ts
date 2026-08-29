@@ -6,12 +6,12 @@ import { getAuth, type Auth } from "firebase/auth";
 const env = import.meta.env;
 
 const firebaseConfig = {
-  apiKey: env["VITE_FIREBASE_API_KEY"] || "",
-  authDomain: env["VITE_FIREBASE_AUTH_DOMAIN"] || "",
-  projectId: env["VITE_FIREBASE_PROJECT_ID"] || "",
-  storageBucket: env["VITE_FIREBASE_STORAGE_BUCKET"] || "",
-  messagingSenderId: env["VITE_FIREBASE_MESSAGING_SENDER_ID"] || "",
-  appId: env["VITE_FIREBASE_APP_ID"] || "",
+  apiKey: env["VITE_FIREBASE_API_KEY"] || "AIzaSyD27YPFnmRlGrfTzH6LxGohFO5hHQ6eyCs",
+  authDomain: env["VITE_FIREBASE_AUTH_DOMAIN"] || "fasal-officer.firebaseapp.com",
+  projectId: env["VITE_FIREBASE_PROJECT_ID"] || "fasal-officer",
+  storageBucket: env["VITE_FIREBASE_STORAGE_BUCKET"] || "fasal-officer.firebasestorage.app",
+  messagingSenderId: env["VITE_FIREBASE_MESSAGING_SENDER_ID"] || "25601125912",
+  appId: env["VITE_FIREBASE_APP_ID"] || "1:25601125912:web:fe2d7d0040814b995fdd6d",
 };
 
 // Check if Firebase keys are configured

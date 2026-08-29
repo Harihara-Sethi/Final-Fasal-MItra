@@ -15,8 +15,9 @@ export function StatusPill({
   children,
 }: {
   status: Status;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
+  const defaultLabel = status.charAt(0).toUpperCase() + status.slice(1);
   return (
     <span
       className={cn(
@@ -25,7 +26,7 @@ export function StatusPill({
       )}
     >
       <span className="h-2 w-2 rounded-full bg-current" />
-      {children}
+      {children ?? defaultLabel}
     </span>
   );
 }

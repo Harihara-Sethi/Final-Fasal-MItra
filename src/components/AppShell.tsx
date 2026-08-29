@@ -50,7 +50,6 @@ const farmerNav: NavItem[] = [
 const officerNav: NavItem[] = [
   { to: "/officer/dashboard", label: "Live Dashboard", icon: LayoutDashboard },
   { to: "/officer/alerts", label: "Risk Clusters & Alerts", icon: TriangleAlert },
-  { to: "/officer/map", label: "District Map", icon: Map },
   { to: "/officer/farmers", label: "Farmer Directory", icon: Users },
   { to: "/officer/advisories", label: "Broadcast Advisories", icon: Megaphone },
   { to: "/officer/interventions", label: "Field Interventions", icon: ClipboardList },

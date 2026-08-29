@@ -23,6 +23,7 @@ import {
   Filter,
   Check,
   RefreshCw,
+  Sprout,
 } from "lucide-react";
 
 export const Route = createFileRoute("/officer/dashboard")({
@@ -45,6 +46,8 @@ export function OfficerDashboardPage() {
     advisoriesList,
     districtStats,
     riskClusters,
+    realtimeFarmers,
+    liveFarmerStats,
     resolveIncident,
     sendBroadcastAdvisory,
   } = useOfficer();
@@ -136,10 +139,10 @@ export function OfficerDashboardPage() {
               <Megaphone className="h-4 w-4" /> Issue District Advisory
             </button>
             <Link
-              to="/officer/map"
+              to="/officer/alerts"
               className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground hover:bg-secondary"
             >
-              <MapPin className="h-3.5 w-3.5" /> Geospatial Map
+              <TriangleAlert className="h-3.5 w-3.5" /> Risk Alerts
             </Link>
           </div>
         </div>

@@ -455,6 +455,58 @@ export function FarmerForm({
                       </button>
                     );
                   })}
+                  {(() => {
+                    const hasCustom = formData.crops.some((c) => !CROP_OPTIONS.includes(c));
+                    const customValue = formData.crops.find((c) => !CROP_OPTIONS.includes(c)) || "";
+                    const active = hasCustom;
+                    return (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (hasCustom) {
+                              setFormData((prev) => ({
+                                ...prev,
+                                crops: prev.crops.filter((c) => CROP_OPTIONS.includes(c)).length
+                                  ? prev.crops.filter((c) => CROP_OPTIONS.includes(c))
+                                  : ["Paddy"],
+                              }));
+                            } else {
+                              setFormData((prev) => ({
+                                ...prev,
+                                crops: [...prev.crops, "Other Crop"],
+                              }));
+                            }
+                          }}
+                          className={`rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-95 ${
+                            active
+                              ? "border-primary bg-primary text-primary-foreground shadow-md"
+                              : "border-border bg-card text-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          Other {active && "✓"}
+                        </button>
+                        {active && (
+                          <input
+                            type="text"
+                            placeholder="Type custom crop..."
+                            value={customValue === "Other Crop" ? "" : customValue}
+                            onChange={(e) => {
+                              const val = e.target.value || "Other Crop";
+                              setFormData((prev) => {
+                                const base = prev.crops.filter((c) => CROP_OPTIONS.includes(c));
+                                return {
+                                  ...prev,
+                                  crops: [...base, val],
+                                };
+                              });
+                            }}
+                            className="h-8 rounded-xl border border-input bg-background px-3 text-xs font-medium text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 w-36"
+                          />
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
