@@ -23,7 +23,14 @@ import {
   isSpeechRecognitionSupported,
   getGeminiApiKey,
   setGeminiApiKey,
+  searchWebInfo,
 } from "@/lib/public-apis";
+
+// Simple intent detection for market or weather queries
+function isMarketQuery(text: string): boolean {
+  const keywords = ["price", "cost", "rate", "market", "weather", "भाव", "किंमत", "हवामान", "मूल्य", "लागत"];
+  return keywords.some(k => text.toLowerCase().includes(k));
+}
 
 export const Route = createFileRoute("/farmer/assistant")({
   head: () => ({
@@ -66,8 +73,12 @@ function Assistant() {
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [playingIndex, setPlayingIndex] = useState<number | null>(null);
-  const [language, setLanguage] = useState<"mr-IN" | "hi-IN" | "en-IN">(
+  const [language, setLanguage] = useState<"mr-IN" | "hi-IN" | "en-IN" | "or-IN">(
     "hi-IN",
+  );
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState(
+    typeof window !== "undefined" ? localStorage.getItem("fasal_gemini_api_key") || "" : ""
   );
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -123,6 +134,13 @@ function Assistant() {
           }),
         },
       ]);
+
+      // Automatically speak the response using Web Speech Synthesis
+      const nextIdx = updatedMessages.length;
+      setPlayingIndex(nextIdx);
+      speakText(aiReply, language, () => {
+        setPlayingIndex(null);
+      });
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -185,24 +203,6 @@ function Assistant() {
     });
   };
 
-  const [currentKey, setCurrentKey] = useState<string>("");
-  const [showKeyModal, setShowKeyModal] = useState(false);
-  const [keyInput, setKeyInput] = useState("");
-
-  useEffect(() => {
-    const key = getGeminiApiKey();
-    setCurrentKey(key);
-    setKeyInput(key);
-  }, []);
-
-  const handleSaveKey = () => {
-    setGeminiApiKey(keyInput.trim());
-    setCurrentKey(keyInput.trim());
-    setShowKeyModal(false);
-  };
-
-  const hasApiKey = Boolean(currentKey);
-
   return (
     <FarmerShell
       title="Krishi Mitra"
@@ -212,19 +212,20 @@ function Assistant() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 font-semibold text-primary">
-            <Sparkles className="h-3.5 w-3.5" />
-            {hasApiKey
-              ? "Google Gemini 3.6 Flash Active"
-              : "AI Farming Expert Engine Active"}
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            Google Gemini AI Active
           </span>
-
           <button
-            onClick={() => setShowKeyModal(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary transition"
+            onClick={() => setShowKeyInput(!showKeyInput)}
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 font-semibold transition-all ${
+              typeof window !== "undefined" && localStorage.getItem("fasal_gemini_api_key")
+                ? "border-green-500 bg-green-500/10 text-green-600 dark:text-green-400"
+                : "border-border hover:bg-secondary text-muted-foreground"
+            }`}
             title="Configure Gemini API Key"
           >
-            <Key className="h-3 w-3 text-amber-500" />
-            {hasApiKey ? "Key: Saved" : "Set API Key"}
+            <Key className="h-3.5 w-3.5" />
+            {typeof window !== "undefined" && localStorage.getItem("fasal_gemini_api_key") ? "Key Active" : "Set API Key"}
           </button>
         </div>
 
@@ -239,46 +240,61 @@ function Assistant() {
           >
             <option value="mr-IN">मराठी (Marathi)</option>
             <option value="hi-IN">हिन्दी (Hindi)</option>
+            <option value="or-IN">ଓଡ଼ିଆ (Odia)</option>
             <option value="en-IN">English</option>
           </select>
         </div>
       </div>
 
-      {/* In-App API Key Modal */}
-      {showKeyModal && (
-        <div className="mb-4 rounded-2xl border border-primary/30 bg-card p-4 shadow-md">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Key className="h-4 w-4 text-primary" />
-              <h4 className="font-semibold text-foreground text-sm">
-                Google Gemini API Key
-              </h4>
-            </div>
+      {/* API Key Configuration Panel */}
+      {showKeyInput && (
+        <div className="mb-4 rounded-xl border border-border bg-card p-3.5 shadow-sm transition-all animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-semibold text-foreground text-xs flex items-center gap-1.5">
+              <Key className="h-3.5 w-3.5 text-primary" />
+              Configure Google Gemini API Key
+            </span>
             <button
-              onClick={() => setShowKeyModal(false)}
-              className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
+              onClick={() => setShowKeyInput(false)}
+              className="text-muted-foreground hover:text-foreground rounded-lg p-0.5"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Paste your free API key from Google AI Studio. It saves directly in
-            your browser session and connects instantly.
+          <p className="text-[11px] text-muted-foreground mb-3 leading-normal">
+            To ensure real-time search works correctly, enter your own Gemini API Key (starts with AIzaSy). It is saved locally in your browser.
           </p>
-          <div className="mt-3 flex gap-2">
+          <div className="flex gap-2">
             <input
               type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="AIzaSy..."
-              className="h-10 flex-1 rounded-xl border border-input bg-background px-3 text-xs font-mono outline-none focus:ring-2 focus:ring-ring"
+              placeholder="Paste your Gemini API Key here (AIzaSy...)"
+              value={apiKeyInput}
+              onChange={(e) => setApiKeyInput(e.target.value)}
+              className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-xs outline-none focus:ring-1 focus:ring-ring text-foreground"
             />
             <button
-              onClick={handleSaveKey}
-              className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:brightness-110"
+              type="button"
+              onClick={() => {
+                setGeminiApiKey(apiKeyInput);
+                setShowKeyInput(false);
+              }}
+              className="h-9 inline-flex items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/95 transition-all"
             >
               <Check className="h-3.5 w-3.5" /> Save
             </button>
+            {typeof window !== "undefined" && localStorage.getItem("fasal_gemini_api_key") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGeminiApiKey("");
+                  setApiKeyInput("");
+                  setShowKeyInput(false);
+                }}
+                className="h-9 inline-flex items-center gap-1 rounded-lg border border-destructive/30 hover:border-destructive hover:bg-destructive/10 px-3 text-xs font-semibold text-destructive transition-all"
+              >
+                Clear
+              </button>
+            )}
           </div>
         </div>
       )}

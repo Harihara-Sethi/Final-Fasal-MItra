@@ -21,6 +21,7 @@ import {
   type LiveWeatherPlan,
 } from "@/lib/public-apis";
 import { useFarmer } from "@/context/FarmerContext";
+import { translate, translateDynamicSentence, getLanguageCode } from "@/lib/i18n";
 
 export const Route = createFileRoute("/farmer/weather")({
   head: () => ({
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/farmer/weather")({
 
 function Weather() {
   const { farmer } = useFarmer();
+  const lang = farmer.language;
   const defaultLoc =
     farmer.district && farmer.state
       ? `${farmer.district}, ${farmer.state}`
@@ -109,9 +111,17 @@ function Weather() {
     if (!weather) return;
     setIsSpeaking(true);
 
-    const speechScript = `Weather update for ${weather.locationName}. ${weather.headline}. Current temperature is ${weather.currentTemp} with humidity ${weather.humidity} and wind speed ${weather.windSpeed}. Recommended actions: ${weather.actions.join(". ")}`;
+    const lang = farmer.language;
+    const updatePrefix = translate("Weather", lang);
+    const tempLabel = translate("Temperature", lang);
+    const humidityLabel = translate("Humidity", lang);
+    const transHeadline = translateDynamicSentence(weather.headline, lang);
+    const transActions = weather.actions.map(a => translateDynamicSentence(a, lang)).join(". ");
 
-    speakText(speechScript, "hi-IN", () => {
+    const speechScript = `${updatePrefix} ${weather.locationName.split(",")[0]}. ${transHeadline}. ${tempLabel}: ${weather.currentTemp}, ${humidityLabel}: ${weather.humidity}. ${transActions}`;
+
+    const speakLang = getLanguageCode(lang);
+    speakText(speechScript, speakLang, () => {
       setIsSpeaking(false);
     });
   };
@@ -124,15 +134,15 @@ function Weather() {
 
   return (
     <FarmerShell
-      title="What This Means for Your Farm"
-      subtitle="🌦️ Live weather to action"
+      title={translate("What This Means for Your Farm", lang)}
+      subtitle={translate("Live weather to action", lang)}
     >
       {/* Location Selector & Live Controls */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card border border-border p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <MapPin className="h-4 w-4 text-primary" />
           <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Location:
+            {translate("Location", lang)}:
           </span>
           <input
             type="text"
@@ -161,12 +171,11 @@ function Weather() {
           >
             {isSpeaking ? (
               <>
-                <VolumeX className="h-4 w-4 animate-pulse text-earth" /> Stop
-                Audio
+                <VolumeX className="h-4 w-4 animate-pulse text-earth" /> {translate("Stop Audio", lang)}
               </>
             ) : (
               <>
-                <Volume2 className="h-4 w-4 text-primary" /> 🎙️ Listen Advisory
+                <Volume2 className="h-4 w-4 text-primary" /> 🎙️ {translate("Listen to Advice", lang)}
               </>
             )}
           </Btn>
@@ -187,7 +196,7 @@ function Weather() {
         <Card className="flex items-center justify-center p-12 text-center">
           <RefreshCw className="h-8 w-8 animate-spin text-primary" />
           <span className="ml-3 font-semibold text-foreground">
-            Fetching live weather data from Open-Meteo API...
+            {translate("Fetching live weather data from Open-Meteo API...", lang)}
           </span>
         </Card>
       ) : weather ? (
@@ -196,7 +205,7 @@ function Weather() {
           <Card className="bg-hero text-primary-foreground relative overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground/70">
-                Live Forecast · {weather.locationName}
+                {translate("Live Forecast", lang)} · {weather.locationName.split(",")[0]}
               </p>
               <span className="rounded-full bg-primary-foreground/20 px-3 py-0.5 text-xs font-bold text-primary-foreground">
                 🟢 Live Open-Meteo Feed
@@ -204,25 +213,25 @@ function Weather() {
             </div>
 
             <p className="mt-3 font-display text-2xl font-bold sm:text-3xl leading-snug">
-              {weather.headline}
+              {translateDynamicSentence(weather.headline, lang)}
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-4 text-sm font-medium text-primary-foreground/90">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/15 px-2.5 py-1">
                 <Thermometer className="h-4 w-4 text-accent" />{" "}
-                {weather.currentTemp} now
+                {weather.currentTemp} {translate("now", lang)}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/15 px-2.5 py-1">
                 <CloudRain className="h-4 w-4 text-blue-200" />{" "}
-                {weather.rainProbability}% rain chance
+                {weather.rainProbability}% {translate("rain chance", lang)}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/15 px-2.5 py-1">
                 <Droplets className="h-4 w-4 text-cyan-200" />{" "}
-                {weather.humidity} humidity
+                {weather.humidity} {translate("humidity", lang)}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/15 px-2.5 py-1">
                 <Wind className="h-4 w-4 text-emerald-200" />{" "}
-                {weather.windSpeed} winds
+                {weather.windSpeed} {translate("winds", lang)}
               </span>
             </div>
           </Card>
@@ -231,22 +240,22 @@ function Weather() {
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
             <Card>
               <h3 className="font-display text-lg font-bold text-foreground">
-                🚜 Field Actions for Next 24-48 Hours
+                🚜 {translate("Field Actions for Next 24-48 Hours", lang)}
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Calculated dynamically from rain probability and wind speeds.
+                {translate("Calculated dynamically from rain probability and wind speeds.", lang)}
               </p>
               <div className="mt-4">
-                <ActionList items={weather.actions} />
+                <ActionList items={weather.actions.map(action => translateDynamicSentence(action, lang))} />
               </div>
             </Card>
 
             <Card>
               <h3 className="font-display text-lg font-bold text-foreground">
-                🕒 Best Activity Windows
+                🕒 {translate("Best Activity Windows", lang)}
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Optimal times for spraying, irrigation, and field work.
+                {translate("Optimal times for spraying, irrigation, and field work.", lang)}
               </p>
               <div className="mt-4 space-y-3 text-sm">
                 {weather.activityWindows.map((r) => (
@@ -255,20 +264,20 @@ function Weather() {
                     className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-4 py-3"
                   >
                     <div>
-                      <p className="font-semibold text-foreground">{r.act}</p>
-                      <p className="text-xs text-muted-foreground">{r.win}</p>
+                      <p className="font-semibold text-foreground">{translate(r.act, lang)}</p>
+                      <p className="text-xs text-muted-foreground">{translateDynamicSentence(r.win, lang)}</p>
                       {r.reason && (
                         <p className="text-[11px] text-muted-foreground/80 italic mt-0.5">
-                          {r.reason}
+                          {translateDynamicSentence(r.reason, lang)}
                         </p>
                       )}
                     </div>
                     <StatusPill status={r.s}>
                       {r.s === "safe"
-                        ? "Good"
+                        ? translate("Good", lang)
                         : r.s === "attention"
-                          ? "Wait"
-                          : "Avoid"}
+                          ? translate("Wait", lang)
+                          : translate("Avoid", lang)}
                     </StatusPill>
                   </div>
                 ))}
@@ -280,10 +289,10 @@ function Weather() {
           <Card className="mt-5">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-foreground">
-                Next 5 Days Outlook
+                {translate("Next 5 Days Outlook", lang)}
               </h3>
               <span className="text-xs text-muted-foreground">
-                Updated in real-time
+                {translate("Updated in real-time", lang)}
               </span>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-5">
@@ -293,7 +302,7 @@ function Weather() {
                   className="rounded-xl bg-secondary/60 p-4 text-center border border-border/40"
                 >
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    {d.day}
+                    {translate(d.day, lang)}
                   </p>
                   <p className="text-[11px] text-muted-foreground/70">
                     {d.date}
@@ -305,7 +314,7 @@ function Weather() {
                     🌧️ {d.rain}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground font-medium">
-                    {d.note}
+                    {translateDynamicSentence(d.note, lang)}
                   </p>
                 </div>
               ))}

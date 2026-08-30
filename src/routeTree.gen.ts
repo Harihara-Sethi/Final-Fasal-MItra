@@ -15,6 +15,7 @@ import { Route as FarmerCropHealthRouteImport } from './routes/farmer/crop-healt
 import { Route as FarmerFarmRouteImport } from './routes/farmer/farm'
 import { Route as FarmerHelpRouteImport } from './routes/farmer/help'
 import { Route as FarmerHomeRouteImport } from './routes/farmer/home'
+import { Route as FarmerLoanRouteImport } from './routes/farmer/loan'
 import { Route as FarmerLoginRouteImport } from './routes/farmer/login'
 import { Route as FarmerMarketRouteImport } from './routes/farmer/market'
 import { Route as FarmerNotificationsRouteImport } from './routes/farmer/notifications'
@@ -23,7 +24,6 @@ import { Route as FarmerProfileRouteImport } from './routes/farmer/profile'
 import { Route as FarmerSchemesRouteImport } from './routes/farmer/schemes'
 import { Route as FarmerStabilityRouteImport } from './routes/farmer/stability'
 import { Route as FarmerSupportRouteImport } from './routes/farmer/support'
-import { Route as FarmerTodayRouteImport } from './routes/farmer/today'
 import { Route as FarmerWeatherRouteImport } from './routes/farmer/weather'
 import { Route as OfficerAdvisoriesRouteImport } from './routes/officer/advisories'
 import { Route as OfficerAlertsRouteImport } from './routes/officer/alerts'
@@ -65,6 +65,11 @@ const FarmerHomeRoute = FarmerHomeRouteImport.update({
   path: '/farmer/home',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FarmerLoanRoute = FarmerLoanRouteImport.update({
+  id: '/farmer/loan',
+  path: '/farmer/loan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FarmerLoginRoute = FarmerLoginRouteImport.update({
   id: '/farmer/login',
   path: '/farmer/login',
@@ -103,11 +108,6 @@ const FarmerStabilityRoute = FarmerStabilityRouteImport.update({
 const FarmerSupportRoute = FarmerSupportRouteImport.update({
   id: '/farmer/support',
   path: '/farmer/support',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FarmerTodayRoute = FarmerTodayRouteImport.update({
-  id: '/farmer/today',
-  path: '/farmer/today',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FarmerWeatherRoute = FarmerWeatherRouteImport.update({
@@ -168,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/farmer/farm': typeof FarmerFarmRoute
   '/farmer/help': typeof FarmerHelpRoute
   '/farmer/home': typeof FarmerHomeRoute
+  '/farmer/loan': typeof FarmerLoanRoute
   '/farmer/login': typeof FarmerLoginRoute
   '/farmer/market': typeof FarmerMarketRoute
   '/farmer/notifications': typeof FarmerNotificationsRoute
@@ -176,7 +177,6 @@ export interface FileRoutesByFullPath {
   '/farmer/schemes': typeof FarmerSchemesRoute
   '/farmer/stability': typeof FarmerStabilityRoute
   '/farmer/support': typeof FarmerSupportRoute
-  '/farmer/today': typeof FarmerTodayRoute
   '/farmer/weather': typeof FarmerWeatherRoute
   '/officer/advisories': typeof OfficerAdvisoriesRoute
   '/officer/alerts': typeof OfficerAlertsRoute
@@ -195,6 +195,7 @@ export interface FileRoutesByTo {
   '/farmer/farm': typeof FarmerFarmRoute
   '/farmer/help': typeof FarmerHelpRoute
   '/farmer/home': typeof FarmerHomeRoute
+  '/farmer/loan': typeof FarmerLoanRoute
   '/farmer/login': typeof FarmerLoginRoute
   '/farmer/market': typeof FarmerMarketRoute
   '/farmer/notifications': typeof FarmerNotificationsRoute
@@ -203,7 +204,6 @@ export interface FileRoutesByTo {
   '/farmer/schemes': typeof FarmerSchemesRoute
   '/farmer/stability': typeof FarmerStabilityRoute
   '/farmer/support': typeof FarmerSupportRoute
-  '/farmer/today': typeof FarmerTodayRoute
   '/farmer/weather': typeof FarmerWeatherRoute
   '/officer/advisories': typeof OfficerAdvisoriesRoute
   '/officer/alerts': typeof OfficerAlertsRoute
@@ -223,6 +223,7 @@ export interface FileRoutesById {
   '/farmer/farm': typeof FarmerFarmRoute
   '/farmer/help': typeof FarmerHelpRoute
   '/farmer/home': typeof FarmerHomeRoute
+  '/farmer/loan': typeof FarmerLoanRoute
   '/farmer/login': typeof FarmerLoginRoute
   '/farmer/market': typeof FarmerMarketRoute
   '/farmer/notifications': typeof FarmerNotificationsRoute
@@ -231,7 +232,6 @@ export interface FileRoutesById {
   '/farmer/schemes': typeof FarmerSchemesRoute
   '/farmer/stability': typeof FarmerStabilityRoute
   '/farmer/support': typeof FarmerSupportRoute
-  '/farmer/today': typeof FarmerTodayRoute
   '/farmer/weather': typeof FarmerWeatherRoute
   '/officer/advisories': typeof OfficerAdvisoriesRoute
   '/officer/alerts': typeof OfficerAlertsRoute
@@ -252,6 +252,7 @@ export interface FileRouteTypes {
     | '/farmer/farm'
     | '/farmer/help'
     | '/farmer/home'
+    | '/farmer/loan'
     | '/farmer/login'
     | '/farmer/market'
     | '/farmer/notifications'
@@ -260,7 +261,6 @@ export interface FileRouteTypes {
     | '/farmer/schemes'
     | '/farmer/stability'
     | '/farmer/support'
-    | '/farmer/today'
     | '/farmer/weather'
     | '/officer/advisories'
     | '/officer/alerts'
@@ -279,6 +279,7 @@ export interface FileRouteTypes {
     | '/farmer/farm'
     | '/farmer/help'
     | '/farmer/home'
+    | '/farmer/loan'
     | '/farmer/login'
     | '/farmer/market'
     | '/farmer/notifications'
@@ -287,7 +288,6 @@ export interface FileRouteTypes {
     | '/farmer/schemes'
     | '/farmer/stability'
     | '/farmer/support'
-    | '/farmer/today'
     | '/farmer/weather'
     | '/officer/advisories'
     | '/officer/alerts'
@@ -306,6 +306,7 @@ export interface FileRouteTypes {
     | '/farmer/farm'
     | '/farmer/help'
     | '/farmer/home'
+    | '/farmer/loan'
     | '/farmer/login'
     | '/farmer/market'
     | '/farmer/notifications'
@@ -314,7 +315,6 @@ export interface FileRouteTypes {
     | '/farmer/schemes'
     | '/farmer/stability'
     | '/farmer/support'
-    | '/farmer/today'
     | '/farmer/weather'
     | '/officer/advisories'
     | '/officer/alerts'
@@ -334,6 +334,7 @@ export interface RootRouteChildren {
   FarmerFarmRoute: typeof FarmerFarmRoute
   FarmerHelpRoute: typeof FarmerHelpRoute
   FarmerHomeRoute: typeof FarmerHomeRoute
+  FarmerLoanRoute: typeof FarmerLoanRoute
   FarmerLoginRoute: typeof FarmerLoginRoute
   FarmerMarketRoute: typeof FarmerMarketRoute
   FarmerNotificationsRoute: typeof FarmerNotificationsRoute
@@ -342,7 +343,6 @@ export interface RootRouteChildren {
   FarmerSchemesRoute: typeof FarmerSchemesRoute
   FarmerStabilityRoute: typeof FarmerStabilityRoute
   FarmerSupportRoute: typeof FarmerSupportRoute
-  FarmerTodayRoute: typeof FarmerTodayRoute
   FarmerWeatherRoute: typeof FarmerWeatherRoute
   OfficerAdvisoriesRoute: typeof OfficerAdvisoriesRoute
   OfficerAlertsRoute: typeof OfficerAlertsRoute
@@ -399,6 +399,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FarmerHomeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/farmer/loan': {
+      id: '/farmer/loan'
+      path: '/farmer/loan'
+      fullPath: '/farmer/loan'
+      preLoaderRoute: typeof FarmerLoanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/farmer/login': {
       id: '/farmer/login'
       path: '/farmer/login'
@@ -453,13 +460,6 @@ declare module '@tanstack/react-router' {
       path: '/farmer/support'
       fullPath: '/farmer/support'
       preLoaderRoute: typeof FarmerSupportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/farmer/today': {
-      id: '/farmer/today'
-      path: '/farmer/today'
-      fullPath: '/farmer/today'
-      preLoaderRoute: typeof FarmerTodayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/farmer/weather': {
@@ -542,6 +542,7 @@ const rootRouteChildren: RootRouteChildren = {
   FarmerFarmRoute: FarmerFarmRoute,
   FarmerHelpRoute: FarmerHelpRoute,
   FarmerHomeRoute: FarmerHomeRoute,
+  FarmerLoanRoute: FarmerLoanRoute,
   FarmerLoginRoute: FarmerLoginRoute,
   FarmerMarketRoute: FarmerMarketRoute,
   FarmerNotificationsRoute: FarmerNotificationsRoute,
@@ -550,7 +551,6 @@ const rootRouteChildren: RootRouteChildren = {
   FarmerSchemesRoute: FarmerSchemesRoute,
   FarmerStabilityRoute: FarmerStabilityRoute,
   FarmerSupportRoute: FarmerSupportRoute,
-  FarmerTodayRoute: FarmerTodayRoute,
   FarmerWeatherRoute: FarmerWeatherRoute,
   OfficerAdvisoriesRoute: OfficerAdvisoriesRoute,
   OfficerAlertsRoute: OfficerAlertsRoute,

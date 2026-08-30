@@ -128,25 +128,32 @@ function Stability() {
                 )}
               </div>
 
-              <div className="mt-3 flex items-baseline gap-3">
+              <div className="mt-3 flex flex-wrap items-center gap-3">
                 <span className="font-display text-6xl font-bold">
                   {stability.score}/100
                 </span>
-                <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                    isLowDistress
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                <div className="flex flex-col gap-1.5">
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold w-fit ${
+                      isLowDistress
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                        : isModerateDistress
+                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                        : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                    }`}
+                  >
+                    {isLowDistress
+                      ? "Low Risk (Good)"
                       : isModerateDistress
-                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                      : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-                  }`}
-                >
-                  {isLowDistress
-                    ? "Low Risk (Good)"
-                    : isModerateDistress
-                    ? "Needs Attention"
-                    : "High Danger"}
-                </span>
+                      ? "Needs Attention"
+                      : "High Danger"}
+                  </span>
+                  {stability.reason && (
+                    <span className="inline-flex text-[11px] font-semibold text-rose-300 bg-rose-950/40 px-2 py-0.5 rounded border border-rose-500/20 max-w-[220px] leading-tight">
+                      ⚠️ {stability.reason}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <p className="mt-2 text-sm font-semibold text-primary-foreground/90">

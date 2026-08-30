@@ -34,7 +34,7 @@ type NavItem = { to: string; label: string; icon: React.ElementType };
 
 const farmerNav: NavItem[] = [
   { to: "/farmer/home", label: "Home", icon: Home },
-  { to: "/farmer/today", label: "Today's Plan", icon: CalendarCheck },
+  { to: "/farmer/loan", label: "Loan", icon: Landmark },
   { to: "/farmer/farm", label: "My Farm", icon: Sprout },
   { to: "/farmer/weather", label: "Weather", icon: CloudSun },
   { to: "/farmer/crop-health", label: "Crop Health", icon: Stethoscope },

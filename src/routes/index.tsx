@@ -83,6 +83,7 @@ function Landing() {
               <option value="ਪੰਜਾਬੀ / Punjabi">ਪੰਜਾਬੀ / Punjabi</option>
               <option value="తెలుగు / Telugu">తెలుగు / Telugu</option>
               <option value="தமிழ் / Tamil">தமிழ் / Tamil</option>
+              <option value="ଓଡ଼ିଆ / Odia">ଓଡ଼ିଆ / Odia</option>
             </select>
           </div>
         </div>

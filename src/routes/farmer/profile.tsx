@@ -56,6 +56,7 @@ const SUPPORTED_LANGUAGES = [
   "ਪੰਜਾਬੀ / Punjabi",
   "తెలుగు / Telugu",
   "தமிழ் / Tamil",
+  "ଓଡ଼ିଆ / Odia",
   "English",
 ];
 

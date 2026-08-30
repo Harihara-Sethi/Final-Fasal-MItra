@@ -45,6 +45,7 @@ const LANGUAGE_OPTIONS = [
   "ਪੰਜਾਬੀ / Punjabi",
   "తెలుగు / Telugu",
   "தமிழ் / Tamil",
+  "ଓଡ଼ିଆ / Odia",
   "English",
 ];
 

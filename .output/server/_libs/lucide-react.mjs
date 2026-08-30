@@ -247,38 +247,6 @@ var Building2 = createLucideIcon("building-2", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var CalendarCheck = createLucideIcon("calendar-check", [
-	["path", {
-		d: "M8 2v4",
-		key: "1cmpym"
-	}],
-	["path", {
-		d: "M16 2v4",
-		key: "4m81vk"
-	}],
-	["rect", {
-		width: "18",
-		height: "18",
-		x: "3",
-		y: "4",
-		rx: "2",
-		key: "1hopcy"
-	}],
-	["path", {
-		d: "M3 10h18",
-		key: "8toen8"
-	}],
-	["path", {
-		d: "m9 16 2 2 4-4",
-		key: "19s6y9"
-	}]
-]);
-/**
-* @license lucide-react v0.575.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
 var Calendar = createLucideIcon("calendar", [
 	["path", {
 		d: "M8 2v4",
@@ -487,6 +455,32 @@ var CloudSun = createLucideIcon("cloud-sun", [
 	["path", {
 		d: "M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z",
 		key: "s09mg5"
+	}]
+]);
+/**
+* @license lucide-react v0.575.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Coins = createLucideIcon("coins", [
+	["path", {
+		d: "M13.744 17.736a6 6 0 1 1-7.48-7.48",
+		key: "bq4yh3"
+	}],
+	["path", {
+		d: "M15 6h1v4",
+		key: "11y1tn"
+	}],
+	["path", {
+		d: "m6.134 14.768.866-.5 2 3.464",
+		key: "17snzx"
+	}],
+	["circle", {
+		cx: "16",
+		cy: "8",
+		r: "6",
+		key: "14bfc9"
 	}]
 ]);
 /**
@@ -1030,6 +1024,33 @@ var PenLine = createLucideIcon("pen-line", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Percent = createLucideIcon("percent", [
+	["line", {
+		x1: "19",
+		x2: "5",
+		y1: "5",
+		y2: "19",
+		key: "1x9vlm"
+	}],
+	["circle", {
+		cx: "6.5",
+		cy: "6.5",
+		r: "2.5",
+		key: "4mh3h7"
+	}],
+	["circle", {
+		cx: "17.5",
+		cy: "17.5",
+		r: "2.5",
+		key: "1mdrzq"
+	}]
+]);
+/**
+* @license lucide-react v0.575.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var PhoneCall = createLucideIcon("phone-call", [
 	["path", {
 		d: "M13 2a9 9 0 0 1 9 9",
@@ -1493,4 +1514,4 @@ var X = createLucideIcon("x", [["path", {
 	key: "d8bk6v"
 }]]);
 //#endregion
-export { Clock as $, MapPin as A, LandPlot as B, Phone as C, Mic as D, Navigation as E, LoaderCircle as F, FileText as G, IndianRupee as H, LayoutDashboard as I, ExternalLink as J, Eye as K, Layers as L, LogOut as M, LogIn as N, MicOff as O, Lock as P, CloudRain as Q, Languages as R, Plus as S, PenLine as T, House as U, Key as V, HeartHandshake as W, Compass as X, Droplets as Y, CloudSun as Z, ShieldAlert as _, Users as a, ChartNoAxesColumn as at, RefreshCw as b, UserCheck as c, CalendarCheck as ct, Thermometer as d, Bell as dt, ClipboardList as et, Stethoscope as f, BadgeCheck as ft, ShieldCheck as g, Shield as h, Volume2 as i, Check as it, Mail as j, Megaphone as k, Upload as l, Building2 as lt, Sparkles as m, ArrowLeft as mt, Wind as n, ChevronRight as nt, User as o, Camera as ot, Sprout as p, ArrowRight as pt, EyeOff as q, VolumeX as r, ChevronLeft as rt, UserPlus as s, Calendar as st, X as t, CircleCheck as tt, TriangleAlert as u, Bug as ut, Send as v, PhoneCall as w, Radio as x, Search as y, Landmark as z };
+export { CloudSun as $, Megaphone as A, Landmark as B, Phone as C, Navigation as D, PenLine as E, Lock as F, HeartHandshake as G, Key as H, LoaderCircle as I, EyeOff as J, FileText as K, LayoutDashboard as L, Mail as M, LogOut as N, Mic as O, LogIn as P, Coins as Q, Layers as R, Plus as S, Percent as T, IndianRupee as U, LandPlot as V, House as W, Droplets as X, ExternalLink as Y, Compass as Z, ShieldAlert as _, Users as a, ChevronLeft as at, RefreshCw as b, UserCheck as c, Camera as ct, Thermometer as d, Bug as dt, CloudRain as et, Stethoscope as f, Bell as ft, ShieldCheck as g, Shield as h, ArrowLeft as ht, Volume2 as i, ChevronRight as it, MapPin as j, MicOff as k, Upload as l, Calendar as lt, Sparkles as m, ArrowRight as mt, Wind as n, ClipboardList as nt, User as o, Check as ot, Sprout as p, BadgeCheck as pt, Eye as q, VolumeX as r, CircleCheck as rt, UserPlus as s, ChartNoAxesColumn as st, X as t, Clock as tt, TriangleAlert as u, Building2 as ut, Send as v, PhoneCall as w, Radio as x, Search as y, Languages as z };

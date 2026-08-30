@@ -16,12 +16,15 @@ import { ActionList, Btn, Card, StatusPill } from "@/components/kit";
 import { nearbyAlerts } from "@/lib/mock";
 import {
   diagnoseCropLeafWithAI,
+  isPlantImage,
   speakText,
   stopSpeaking,
   startSpeechRecognition,
   isSpeechRecognitionSupported,
   type CropDiagnosisResult,
 } from "@/lib/public-apis";
+import { useFarmer } from "@/context/FarmerContext";
+import { translate, translateDynamicSentence, getLanguageCode } from "@/lib/i18n";
 
 export const Route = createFileRoute("/farmer/crop-health")({
   head: () => ({
@@ -46,6 +49,8 @@ export const Route = createFileRoute("/farmer/crop-health")({
 });
 
 function CropHealth() {
+  const { farmer } = useFarmer();
+  const lang = farmer.language;
   const [diagnosis, setDiagnosis] = useState<CropDiagnosisResult | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [voiceText, setVoiceText] = useState("");
@@ -79,6 +84,13 @@ function CropHealth() {
   const runDiagnosis = async (base64Img: string, description: string) => {
     setIsAnalyzing(true);
     try {
+      // Verify image is a plant/leaf using Gemini helper
+      const isPlant = await isPlantImage(base64Img);
+      if (!isPlant) {
+        alert("Uploaded image does not appear to be a plant leaf. Please upload a clear leaf photo.");
+        setIsAnalyzing(false);
+        return;
+      }
       const res = await diagnoseCropLeafWithAI(base64Img, description);
       setDiagnosis(res);
     } catch (err) {
@@ -103,6 +115,7 @@ function CropHealth() {
       return;
     }
 
+    const speakLang = getLanguageCode(lang);
     const stopFn = startSpeechRecognition(
       (transcript) => {
         setVoiceText(transcript);
@@ -111,7 +124,7 @@ function CropHealth() {
       (listening) => {
         setIsListening(listening);
       },
-      "hi-IN",
+      speakLang,
     );
 
     stopListeningRef.current = stopFn;
@@ -127,9 +140,17 @@ function CropHealth() {
     if (!diagnosis) return;
     setIsSpeaking(true);
 
-    const speechText = `Diagnosis: ${diagnosis.diagnosis}. ${diagnosis.summary}. Recommended actions: ${diagnosis.actions.join(". ")}`;
+    const diagnosisLabel = translate("Diagnosis", lang);
+    const actionsLabel = translate("Recommended actions", lang);
+    
+    const transDiagnosis = translateDynamicSentence(diagnosis.diagnosis, lang);
+    const transSummary = translateDynamicSentence(diagnosis.summary, lang);
+    const transActions = diagnosis.actions.map(a => translateDynamicSentence(a, lang)).join(". ");
 
-    speakText(speechText, "hi-IN", () => {
+    const speechText = `${diagnosisLabel}: ${transDiagnosis}. ${transSummary}. ${actionsLabel}: ${transActions}`;
+
+    const speakLang = getLanguageCode(lang);
+    speakText(speechText, speakLang, () => {
       setIsSpeaking(false);
     });
   };

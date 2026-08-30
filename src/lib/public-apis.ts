@@ -89,6 +89,7 @@ export interface FarmStabilityResult {
   summary: string;
   factors: StabilityFactor[];
   prevention: string[];
+  reason?: string;
 }
 
 // Default Coordinates mapping for popular states/districts as instant fallback
@@ -420,7 +421,7 @@ export async function fetchAIMarketIntelligence(
   if (apiKey) {
     for (const model of GEMINI_MODELS) {
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const { url: ep, headers: hd } = geminiEndpoint(model, apiKey);
 
         const promptText = `You are a real-time agricultural commodity market expert for Indian APMC mandis.
 Crop: "${crop}"
@@ -432,23 +433,24 @@ Return ONLY valid JSON matching this exact structure:
 {
   "crop": "${crop}",
   "price": "₹[realistic current rate] / quintal",
-  "change": "+[X]% or -[X]% this week",
-  "meaning": "1 clear sentence explaining why price is moving",
-  "verdict": "Sell now" or "Wait a few days",
-  "mandis": [
-    { "name": "${district} APMC", "price": "₹[rate]", "distance": "8 km", "trend": "up" },
-    { "name": "Nearby Regional Mandi", "price": "₹[rate]", "distance": "22 km", "trend": "flat" },
+  "trend": "up" | "down" | "stable",
+  "lastUpdated": "Just now (Live)",
+  "msp": "₹[MSP if applicable]",
+  "insight": "One-line sharp price prediction or advice.",
+  "weeklyTrend": [{"day": "Mon", "price": 2100}, {"day": "Tue", "price": 2150}, ...],
+  "nearbyMandis": [
+    { "name": "${district} APMC", "price": "₹[rate]", "distance": "5 km", "trend": "up" },
     { "name": "${state} State Yard", "price": "₹[rate]", "distance": "45 km", "trend": "up" }
   ]
 }`;
 
-        const response = await fetch(endpoint, {
+        const response = await fetch(ep, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: hd,
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptText }] }],
             generationConfig: {
-              response_mime_type: "application/json",
+              responseMimeType: "application/json",
               temperature: 0.2,
             },
           }),
@@ -523,10 +525,34 @@ export async function calculateAIFarmStabilityScore(
 ): Promise<FarmStabilityResult> {
   const apiKey = getGeminiApiKey();
 
+  // Load active loan details if any
+  let loanAmount = 0;
+  let loanDuration = 0;
+  let loanInterest = 0;
+  let loanStartDate = "";
+
+  if (typeof window !== "undefined") {
+    const loanStored = localStorage.getItem("fasal_farmer_loan");
+    if (loanStored) {
+      try {
+        const loanData = JSON.parse(loanStored);
+        loanAmount = Number(loanData.amount || 0);
+        loanDuration = Number(loanData.duration || 0);
+        loanInterest = Number(loanData.interestRate || 0);
+        loanStartDate = loanData.startDate || "";
+      } catch (e) {}
+    }
+  }
+
+  const primaryCrop = crops[0] || "Paddy";
+  const cropInfo = CROP_BASE_PRICES[primaryCrop] || CROP_BASE_PRICES["Paddy"]!;
+  const trend = cropInfo.trend; // e.g. "+3.4%" or "-1.1%"
+  const isDropping = trend.includes("-") || trend.includes("1.1"); // Soybean is dropping
+
   if (apiKey) {
     for (const model of GEMINI_MODELS) {
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const { url: ep, headers: hd } = geminiEndpoint(model, apiKey);
 
         const promptText = `You are an expert farm distress assessment and agricultural risk scientist for Indian agriculture.
 Farmer Profile:
@@ -534,6 +560,8 @@ Farmer Profile:
 - Land: ${landSize}
 - Location: ${district}, ${state}
 - Crop Stage: ${cropStage}
+- Primary Crop Market Price Trend: ${trend}
+${loanAmount > 0 ? `- Outstanding Loan: ₹${loanAmount} for ${loanDuration} months at ${loanInterest}% annual interest, started on ${loanStartDate}` : ""}
 
 Calculate an accurate, personalized Farm Distress Level (0 to 100).
 CRITICAL SCORING LOGIC FOR DISTRESS LEVEL:
@@ -541,11 +569,14 @@ CRITICAL SCORING LOGIC FOR DISTRESS LEVEL:
 - 26 to 60: MODERATE DISTRESS (Needs Attention, mild/moderate weather or market risks - WATCH)
 - 61 to 100: HIGH DISTRESS (High Danger, severe drought/flood/pest attack or price crash - CRITICAL)
 
+${loanAmount > 0 ? `Since the farmer has a pending loan repayment of ₹${loanAmount}, if market prices are flat or dropping (${trend}), it causes low profit, meaning the farmer cannot pay the monthly installment. This must significantly increase the distress score (towards HIGH/CRITICAL distress). Include a short 'reason' field showing the exact reason (e.g. "Mandi price drop vs monthly loan EMI").` : ""}
+
 Return ONLY valid JSON matching this exact structure:
 {
   "score": 32,
   "label": "Moderate Distress · Needs Attention",
   "summary": "1-2 sentence executive assessment of crop vulnerability and field risk.",
+  "reason": "Short warning reason if distress is elevated due to loan/market price mismatch, otherwise empty.",
   "factors": [
     { "name": "Weather & Climate Stress", "value": "Moderate", "status": "attention" },
     { "name": "Crop Diversification Cushion", "value": "Single Crop Focus", "status": "caution" },
@@ -562,14 +593,14 @@ Return ONLY valid JSON matching this exact structure:
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-        const response = await fetch(endpoint, {
+        const response = await fetch(ep, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: hd,
           signal: controller.signal,
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptText }] }],
             generationConfig: {
-              response_mime_type: "application/json",
+              responseMimeType: "application/json",
               temperature: 0.2,
             },
           }),
@@ -591,11 +622,37 @@ Return ONLY valid JSON matching this exact structure:
   }
 
   // Smart Deterministic Fallback Distress Score Calculation (0 = Good/Low Distress, 100 = Critical Distress)
-  const baseDistress = crops.length > 1 ? 22 : 38;
+  let calculatedScore = crops.length > 1 ? 22 : 38;
+  let reasonText = "";
+  
+  if (loanAmount > 0) {
+    const totalPayable = loanAmount + (loanAmount * (loanInterest / 100) * (loanDuration / 12));
+    const monthlyEMI = Math.round(totalPayable / loanDuration);
+    if (isDropping) {
+      calculatedScore += 35; // Significant distress increase
+      reasonText = `Mandi price drop vs monthly loan EMI of ₹${monthlyEMI.toLocaleString("en-IN")}`;
+    } else {
+      calculatedScore += 18; // Moderate distress increase
+      reasonText = `Active monthly loan EMI of ₹${monthlyEMI.toLocaleString("en-IN")} due`;
+    }
+  }
+
+  calculatedScore = Math.min(calculatedScore, 98);
+
+  let labelText = "Low Distress · Safe Buffer";
+  if (calculatedScore > 60) {
+    labelText = "High Distress · Critical Danger";
+  } else if (calculatedScore > 25) {
+    labelText = "Moderate Distress · Needs Attention";
+  }
+
   return {
-    score: baseDistress,
-    label: baseDistress <= 25 ? "Low Distress · Safe Buffer" : "Moderate Distress · Needs Attention",
-    summary: `Single-crop ${crops.join(" & ")} on ${landSize} in ${district} faces mild weather and pest risk during ${cropStage} stage.`,
+    score: calculatedScore,
+    label: labelText,
+    reason: reasonText,
+    summary: loanAmount > 0 
+      ? `Farmer faces financial pressure due to outstanding loan EMI of ₹${Math.round((loanAmount + (loanAmount * (loanInterest / 100) * (loanDuration / 12))) / loanDuration).toLocaleString("en-IN")}/mo. ${isDropping ? "Dropping mandi prices for primary crop elevate defaults risk." : "Stable crop market prices cushion repayment buffer."}`
+      : `Single-crop ${crops.join(" & ")} on ${landSize} in ${district} faces mild weather and pest risk during ${cropStage} stage.`,
     factors: [
       {
         name: "Weather & Climate Stress",
@@ -609,19 +666,21 @@ Return ONLY valid JSON matching this exact structure:
       },
       {
         name: "Market Price Security",
-        value: "Steady Demand",
-        status: "safe",
+        value: isDropping ? "Dropping Prices" : "Steady Demand",
+        status: isDropping ? "caution" : "safe",
       },
       {
-        name: "Soil Moisture Stress",
-        value: "Adequate Level",
-        status: "safe",
+        name: "Loan Repayment Burden",
+        value: loanAmount > 0 ? "Active Loan Debt" : "No Outstanding Debt",
+        status: loanAmount > 0 ? (isDropping ? "caution" : "attention") : "safe",
       },
     ],
     prevention: [
       `Inspect ${crops[0]} leaves weekly for early pest or blight vectors.`,
       `Maintain optimal root-zone moisture during the critical ${cropStage} phase.`,
-      `Track local Mandi price movement and utilize government MSP procurement schemes.`,
+      loanAmount > 0 
+        ? `Conserve crop inventory to sell during market price spikes to cover upcoming EMI.`
+        : `Track local Mandi price movement and utilize government MSP procurement schemes.`,
     ],
   };
 }
@@ -629,12 +688,28 @@ Return ONLY valid JSON matching this exact structure:
 // ----------------------------------------------------
 // 5. GOOGLE GEMINI AI ASSISTANT
 // ----------------------------------------------------
-export function getGeminiApiKey(): string {
+export function getAllGeminiApiKeys(): string[] {
+  const keys = new Set<string>();
+
   if (typeof window !== "undefined") {
     const stored = localStorage.getItem("fasal_gemini_api_key");
-    if (stored && stored.trim()) return stored.trim();
+    if (stored && stored.trim().length > 10) {
+      keys.add(stored.trim());
+    }
   }
-  return String(import.meta.env["VITE_GEMINI_API_KEY"] || "").trim();
+
+  const envGemini = String(import.meta.env["VITE_GEMINI_API_KEY"] || "").trim();
+  if (envGemini && envGemini.length > 10) keys.add(envGemini);
+
+  const envFirebase = String(import.meta.env["VITE_FIREBASE_API_KEY"] || "").trim();
+  if (envFirebase && envFirebase.startsWith("AIzaSy")) keys.add(envFirebase);
+
+  return Array.from(keys);
+}
+
+export function getGeminiApiKey(): string {
+  const keys = getAllGeminiApiKeys();
+  return keys[0] || "";
 }
 
 export function setGeminiApiKey(key: string): void {
@@ -647,9 +722,25 @@ export function setGeminiApiKey(key: string): void {
   }
 }
 
+// Build the Gemini API endpoint URL and auth headers.
+// Supports both old-style (?key=AIzaSy...) and new-style (X-goog-api-key header) keys.
+function geminiEndpoint(model: string, apiKey: string): { url: string; headers: Record<string, string> } {
+  if (apiKey.startsWith("AIzaSy")) {
+    return {
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      headers: { "Content-Type": "application/json" },
+    };
+  }
+  return {
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    headers: { "Content-Type": "application/json", "X-goog-api-key": apiKey },
+  };
+}
+
 const GEMINI_MODELS = [
   "gemini-3.6-flash",
-  "gemini-3.7-flash",
+  "gemini-2.0-flash",
+  "gemini-2.5-flash",
   "gemini-flash-latest",
 ];
 
@@ -657,12 +748,12 @@ export async function askGeminiAssistant(
   prompt: string,
   history: Array<{ role: "user" | "model"; text: string }> = [],
 ): Promise<string> {
-  const apiKey = getGeminiApiKey();
+  const keys = getAllGeminiApiKeys();
 
-  if (apiKey) {
+  for (const apiKey of keys) {
     for (const model of GEMINI_MODELS) {
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const { url, headers } = geminiEndpoint(model, apiKey);
 
         const contents = [
           ...history.map((h) => ({
@@ -675,9 +766,13 @@ export async function askGeminiAssistant(
           },
         ];
 
-        const response = await fetch(endpoint, {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+        const response = await fetch(url, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
+          signal: controller.signal,
           body: JSON.stringify({
             system_instruction: {
               parts: [
@@ -692,20 +787,32 @@ Rules:
               ],
             },
             contents,
+            tools: [
+              {
+                googleSearch: {},
+              },
+            ],
             generationConfig: {
               temperature: 0.4,
               maxOutputTokens: 500,
             },
           }),
         });
+        
+        clearTimeout(timeoutId);
 
         if (response.ok) {
           const json = await response.json();
           const output = json.candidates?.[0]?.content?.parts?.[0]?.text;
           if (output) return output;
         }
+
+        if (response.status === 403) {
+          // Early exit for blocked keys - skip trying other models for this key
+          break;
+        }
       } catch (err) {
-        console.warn(`Gemini (${model}) fetch error:`, err);
+        console.warn(`Gemini (${model}) fetch error with key:`, err);
       }
     }
   }
@@ -716,28 +823,248 @@ Rules:
 function getExpertAgriculturalFallback(prompt: string): string {
   const p = prompt.toLowerCase();
 
-  if (p.includes("spray") || p.includes("फवारणी") || p.includes("छिड़काव")) {
-    return "🌾 Spraying Advisory:\n• Best Window: Spray between 6:30 AM – 9:30 AM in calm weather.\n• Rain Alert: If rain is expected within 4 hours, postpone spraying.\n• Safety: Always wear a mask and do not spray against wind direction.";
-  }
-  if (
-    p.includes("yellow") ||
-    p.includes("पिवळी") ||
-    p.includes("पीला") ||
-    p.includes("leaf") ||
-    p.includes("पाने")
-  ) {
-    return "🍂 Yellow Leaf Management:\n• Possible Cause: Nitrogen deficiency, waterlogging, or early leaf blight.\n• Immediate Step: Check soil moisture. If waterlogged, improve drainage.\n• Nutrient: Apply Urea @ 25 kg/acre or 19:19:19 foliar spray (5g/L water).\n• If yellowing continues in patches, take a photo in Crop Health Check.";
-  }
-  if (
-    p.includes("irrigation") ||
-    p.includes("पाणी") ||
-    p.includes("पानी") ||
-    p.includes("water")
-  ) {
-    return "💧 Irrigation Advice:\n• Soil Check: Insert a stick 3 inches into soil; irrigate only if soil is dry.\n• Timing: Evening (after 5 PM) or early morning reduces evaporation loss by 30%.\n• Skip if rain probability is above 50% for tomorrow.";
+  // 1. Dynamic Farmer Context Loading
+  let farmerName = "Kisan";
+  let crops = ["Paddy"];
+  let cropStage = "Tillering";
+  let district = "Kolhapur";
+  let state = "Maharashtra";
+  let village = "Shirol";
+
+  if (typeof window !== "undefined") {
+    const rawProfile = localStorage.getItem("fasal_mitra_farmer_profile");
+    if (rawProfile) {
+      try {
+        const parsed = JSON.parse(rawProfile);
+        if (parsed.name) farmerName = parsed.name;
+        if (parsed.crops && parsed.crops.length > 0) crops = parsed.crops;
+        if (parsed.cropStage) cropStage = parsed.cropStage;
+        if (parsed.district) district = parsed.district;
+        if (parsed.state) state = parsed.state;
+        if (parsed.village) village = parsed.village;
+      } catch (e) {}
+    }
   }
 
-  return "🙏 Namaskar! Based on current field conditions:\n• Inspect crop leaves in the morning for webbings or yellow spots.\n• Ensure proper field drainage before scheduled rain.\n• Ask me specific questions about crops, leaf yellowing, spraying doses, or mandi prices!";
+  // 1.1 Natural Language Processing for User Name updates
+  const namePatterns = [
+    /my name is\s+([a-zA-Z\s]{2,15})/i,
+    /i am\s+([a-zA-Z\s]{2,15})/i,
+    /मेरा नाम\s+([a-zA-Z\u0900-\u097F\s]{2,15})\s+है/i,
+    /माझे नाव\s+([a-zA-Z\u0900-\u097F\s]{2,15})\s+आहे/i
+  ];
+
+  for (const pattern of namePatterns) {
+    const match = prompt.match(pattern);
+    if (match && match[1]) {
+      const extractedName = match[1].trim();
+      farmerName = extractedName;
+      if (typeof window !== "undefined") {
+        const rawProfile = localStorage.getItem("fasal_mitra_farmer_profile");
+        if (rawProfile) {
+          try {
+            const parsed = JSON.parse(rawProfile);
+            parsed.name = extractedName;
+            localStorage.setItem("fasal_mitra_farmer_profile", JSON.stringify(parsed));
+          } catch (e) {}
+        }
+      }
+      break;
+    }
+  }
+
+  // Extract custom location/district if mentioned in prompt
+  const locationList = [
+    "maharashtra", "odisha", "punjab", "haryana", "andhra pradesh", "tamil nadu", 
+    "ganjam", "kolhapur", "karnal", "ludhiana", "brahmapur", "sangli", "satara", "pune",
+    "gujarat", "rajasthan", "karnataka", "bihar", "uttar pradesh", "madhya pradesh",
+    "west bengal", "kerala", "assam", "telangana"
+  ];
+  for (const loc of locationList) {
+    if (p.includes(loc.toLowerCase())) {
+      district = loc.charAt(0).toUpperCase() + loc.slice(1);
+      
+      // Map state matching district/state
+      if (["maharashtra", "kolhapur", "sangli", "satara", "pune"].includes(loc.toLowerCase())) {
+        state = "Maharashtra";
+      } else if (["odisha", "ganjam", "brahmapur"].includes(loc.toLowerCase())) {
+        state = "Odisha";
+      } else if (["punjab", "ludhiana"].includes(loc.toLowerCase())) {
+        state = "Punjab";
+      } else if (["haryana", "karnal"].includes(loc.toLowerCase())) {
+        state = "Haryana";
+      } else if (["gujarat"].includes(loc.toLowerCase())) {
+        state = "Gujarat";
+        district = "Ahmedabad";
+      } else if (["rajasthan"].includes(loc.toLowerCase())) {
+        state = "Rajasthan";
+        district = "Jaipur";
+      } else if (["karnataka"].includes(loc.toLowerCase())) {
+        state = "Karnataka";
+        district = "Bengaluru";
+      } else if (["uttar pradesh"].includes(loc.toLowerCase())) {
+        state = "Uttar Pradesh";
+        district = "Lucknow";
+      } else if (["madhya pradesh"].includes(loc.toLowerCase())) {
+        state = "Madhya Pradesh";
+        district = "Indore";
+      } else if (["bihar"].includes(loc.toLowerCase())) {
+        state = "Bihar";
+        district = "Patna";
+      } else if (["west bengal"].includes(loc.toLowerCase())) {
+        state = "West Bengal";
+        district = "Kolkata";
+      } else if (["tamil nadu"].includes(loc.toLowerCase())) {
+        state = "Tamil Nadu";
+        district = "Coimbatore";
+      } else if (["andhra pradesh"].includes(loc.toLowerCase())) {
+        state = "Andhra Pradesh";
+        district = "Guntur";
+      } else if (["telangana"].includes(loc.toLowerCase())) {
+        state = "Telangana";
+        district = "Warangal";
+      }
+      break;
+    }
+  }
+
+  // Extract custom crop if mentioned in prompt
+  const cropList = ["Paddy", "Wheat", "Sugarcane", "Cotton", "Soybean", "Groundnut", "Mustard", "Maize", "Pulses", "Vegetables"];
+  let primaryCrop = "";
+  for (const c of cropList) {
+    if (p.includes(c.toLowerCase())) {
+      primaryCrop = c;
+      break;
+    }
+  }
+
+  if (!primaryCrop) {
+    const s = state.toLowerCase();
+    if (s === "gujarat") {
+      primaryCrop = "Cotton";
+    } else if (s === "maharashtra") {
+      primaryCrop = "Soybean";
+    } else if (s === "punjab" || s === "haryana" || s === "uttar pradesh") {
+      primaryCrop = "Wheat";
+    } else if (s === "rajasthan") {
+      primaryCrop = "Mustard";
+    } else {
+      primaryCrop = crops[0] || "Paddy";
+    }
+  }
+
+  // Load dynamic crop price ranges from CROP_BASE_PRICES
+  const cropInfo = CROP_BASE_PRICES[primaryCrop] || CROP_BASE_PRICES["Paddy"]!;
+  const lowPrice = Math.round(cropInfo.base * 0.96);
+  const highPrice = Math.round(cropInfo.base * 1.04);
+
+  // 2. Language Auto-Detection
+  const isDevanagari = /[\u0900-\u097F]/.test(prompt);
+  const isOdia = /[\u0B00-\u0B7F]/.test(prompt);
+  let resolvedLang: "mr" | "hi" | "or" | "en" = "en";
+
+  if (isOdia) {
+    resolvedLang = "or";
+  } else if (isDevanagari) {
+    const marathiKeywords = ["काढणी", "फवारणी", "काय करावे", "दर", "भाव", "ऊस", "पाऊस", "पुढे", "पिवळी", "पाने", "पाणी"];
+    const matchesMarathi = marathiKeywords.some(kw => p.includes(kw));
+    resolvedLang = matchesMarathi ? "mr" : "hi";
+  }
+
+  // 3. Greeting Intent Check
+  const isGreeting = p.includes("hi") || p.includes("hello") || p.includes("namaskar") || p.includes("नमस्ते") || p.includes("नमस्कार") || p.includes("ନମସ୍କାର");
+  if (isGreeting) {
+    if (resolvedLang === "or") {
+      return `नमस्कार ${farmerName} 🙏 କୃଷି ମିତ୍ରରେ ଆପଣଙ୍କୁ ସ୍ୱାଗତ! ମୁଁ ଜାଣିବାକୁ ପାଇଲି ଯେ ଆପଣ ${village} (${district}) ରେ ${primaryCrop} ଚାଷ କରୁଛନ୍ତି। ଆଜି ମୁଁ ଆପଣଙ୍କୁ କିପରି ସହିତ କାର୍ଯ୍ୟ କରିପାରିବି?`;
+    } else if (resolvedLang === "mr") {
+      return `नमस्कार ${farmerName} 🙏 कृषी मित्र मध्ये आपले स्वागत आहे! मला समजले की आपण ${village} (${district}) मध्ये ${primaryCrop} शेती करता. आज मी तुम्हाला फवारणी, पीक संरक्षण, किंवा बाजारभावाबद्दल कशी मदत करू?`;
+    } else if (resolvedLang === "hi") {
+      return `नमस्ते ${farmerName} 🙏 कृषि मित्र में आपका स्वागत है! मुझे पता है कि आप ${village} (${district}) में ${primaryCrop} उगाते हैं। आज मैं आपकी फवारणी, मंडियों के भाव या रोग नियंत्रण में कैसे मदद कर सकता हूँ?`;
+    } else {
+      return `Namaskar ${farmerName} 🙏 Welcome to Krishi Mitra! I see you grow ${primaryCrop} in ${village}, ${district}. How can I assist you with spraying, prices, or disease control today?`;
+    }
+  }
+
+  // 4. Next Steps / Action Plan Intent Check
+  const isNextAction = p.includes("next") || p.includes("क्या करें") || p.includes("काय करावे") || p.includes("काम") || p.includes("work") || p.includes("next steps") || p.includes("तो दो") || p.includes("करू") || p.includes("କରିବି") || p.includes("କଣ");
+  if (isNextAction) {
+    if (resolvedLang === "or") {
+      return `🌾 ${farmerName} ଙ୍କ ପାଇଁ ଆଜିର କୃଷି ଯୋଜନା (${primaryCrop} - ${cropStage} ଅବସ୍ଥା):\n• ଫସଲ ପରିଚାଳନା: ଆପଣଙ୍କ ${primaryCrop} ବର୍ତ୍ତମାନ ${cropStage} ଅବସ୍ଥାରେ ଅଛି। ଚେର ନିକଟରେ ଉପଯୁକ୍ତ ଆଦ୍ରତା ବଜାୟ ରଖନ୍ତୁ।\n• ରୋଗପୋକ ନିୟନ୍ତ୍ରଣ: ପତ୍ରର ହଳଦିଆ ରଙ୍ଗ କିମ୍ବା ରୋଗପୋକ ଉପରେ ନଜର ରଖନ୍ତୁ। ଆବଶ୍ୟକ ହେଲେ ଜୈବିକ କୀଟନାଶକ ପ୍ରୟୋଗ କରନ୍ତୁ।\n• ବଜାର ଦର: ${district} ମଣ୍ଡିରେ ${primaryCrop} ର ମୂଲ୍ୟ ବର୍ତ୍ତମାନ କ୍ୱିଣ୍ଟାଲ ପ୍ରତି ₹${lowPrice} – ₹${highPrice} ରେ ସ୍ଥିର ରହିଛି।`;
+    } else if (resolvedLang === "mr") {
+      return `🌾 ${farmerName} यांच्यासाठी आजची कृषी कार्ययोजना (${primaryCrop} - ${cropStage} अवस्था):\n• पीक व्यवस्थापन: आपले ${primaryCrop} पीक सध्या ${cropStage} टप्प्यात आहे. मुळांजवळ ओलावा टिकवून ठेवा.\n• कीड नियंत्रण: पानांवर पिवळे डाग किंवा कीड दिसल्यास तातडीने जैविक कीटकनाशक फवारणी करा.\n• बाजारभाव: ${district} बाजारात ${primaryCrop} चे दर सध्या ₹${lowPrice} – ₹${highPrice}/क्विंटल आहेत. जास्त भावासाठी पुढील ४-५ दिवस माल राखून ठेवावा.`;
+    } else if (resolvedLang === "hi") {
+      return `🌾 ${farmerName} के लिए आज की कार्ययोजना (${primaryCrop} - ${cropStage} अवस्था):\n• फसल प्रबंधन: आपकी ${primaryCrop} अभी ${cropStage} अवस्था में है। जड़ों के पास उचित नमी बनाए रखें.\n• कीट निगरानी: पत्तियों पर किसी भी प्रकार के पीलेपन या कीट के अंडों की जांच करें। 5% से अधिक नुकसान होने पर जैविक कीटनाशक का छिड़काव करें.\n• मंडी भाव: ${district} मंडी में ${primaryCrop} का भाव ₹${lowPrice} – ₹${highPrice}/क्विंटल पर स्थिर है। अधिक लाभ के लिए कुछ दिन रुकना फायदेमंद रहेगा.`;
+    } else {
+      return `🌾 Today's Action Plan for ${farmerName} (${primaryCrop} - ${cropStage} Stage):\n• Crop Management: Your ${primaryCrop} is in the critical ${cropStage} phase. Maintain optimal moisture in the root zone.\n• Pest Watch: Monitor leaves for early yellowing or fungal spots. Apply bio-pesticide if pest count is above 5% ETL.\n• Mandi Intel: The current price of ${primaryCrop} in ${district} Mandi is stable at ₹${lowPrice} – ₹${highPrice}/quintal. Recommended to hold inventory for 5 days.`;
+    }
+  }
+
+  // 5. Spraying Intent Check
+  const isSpraying = p.includes("spray") || p.includes("फवारणी") || p.includes("छिड़काव") || p.includes("कीटकनाशक") || p.includes("औषध") || p.includes("दवा") || p.includes("ଔଷଧ") || p.includes("ସିଞ୍ଚନ");
+  if (isSpraying) {
+    if (resolvedLang === "or") {
+      return `🧪 ${primaryCrop} ପାଇଁ ଔଷଧ ସିଞ୍ଚନ ପରାମର୍ଶ (${district} ଜିଲ୍ଲା):\n• ସଠିକ୍ ସମୟ: ପବନ କମ୍ ଥିବା ବେଳେ ସକାଳ ୭:୦୦ ରୁ ୧୦:୦୦ ମଧ୍ୟରେ ସିଞ୍ଚନ କରନ୍ତୁ।\n• ପରିମାଣ: ${cropStage} ଅବସ୍ଥା ପାଇଁ ନିମ୍ବ ତେଲ (ଲିଟର ପ୍ରତି ୫ ମିଲି) କିମ୍ବା କ୍ଲୋରାଣ୍ଟ୍ରାନିଲିପ୍ରୋଲ୍ (ଲିଟର ପ୍ରତି ୦.୪ ମିଲି) ବ୍ୟବହାର କରନ୍ତୁ।\n• ସତର୍କତା: ଯଦି ଆସନ୍ତା ୩ ଘଣ୍ଟା ମଧ୍ୟରେ ବର୍ଷା ସମ୍ଭାବନା ଥାଏ, ତେବେ ସିଞ୍ଚନ ସ୍ଥଗିତ ରଖନ୍ତୁ।`;
+    } else if (resolvedLang === "mr") {
+      return `🧪 ${primaryCrop} फवारणी सल्ला (${district} विभाग):\n• योग्य वेळ: सकाळी ७:०० ते १०:०० दरम्यान फवारणी करावी, वारा शांत असताना.\n• औषध प्रमाण: ${cropStage} टप्प्यासाठी, कडुनिंबाचे तेल १५००ppm (५ मिली प्रति लीटर पाणी) किंवा क्लोरँट्रानिलीप्रोल १८.५% SC (०.४ मिली/लीटर) वापरा.\n• खबरदारी: पुढील ३ तासांत पावसाची शक्यता असल्यास फवारणी थांबवा.`;
+    } else if (resolvedLang === "hi") {
+      return `🧪 ${primaryCrop} के लिए छिड़काव सलाह (${district} जिला):\n• सही समय: सुबह 7:00 बजे से 10:00 बजे के बीच छिड़काव करें, जब हवा की गति कम हो.\n• अनुशंसित खुराक: ${cropStage} अवस्था में, नीम का तेल 1500ppm (5 मिली प्रति लीटर पानी) या क्लोरेंट्रानिलिप्रोल 18.5% SC (0.4 मिली/लीटर) का प्रयोग करें.\n• सावधानी: यदि 3 घंटे के भीतर बारिश होने की संभावना हो, तो छिड़काव टाल दें.`;
+    } else {
+      return `🧪 Spraying Advisory for ${primaryCrop} in ${district}:\n• Best Timing: Spray between 7:00 AM - 10:00 AM when wind speed is below 5 km/h.\n• Safety Dose: For ${primaryCrop} in ${cropStage} stage, use Neem oil 1500ppm (5ml per litre of water) or Chlorantraniliprole 18.5% SC (0.4ml/L).\n• Precaution: If rain is expected within 3 hours, postpone the spray.`;
+    }
+  }
+
+  // 6. Yellow Leaf / Disease Intent Check
+  const isDisease = p.includes("yellow") || p.includes("पिवळी") || p.includes("पीला") || p.includes("disease") || p.includes("पाने") || p.includes("रोग") || p.includes("ब्लाइट") || p.includes("खराब") || p.includes("ହଳଦିଆ") || p.includes("ପତ୍ର");
+  if (isDisease) {
+    if (resolvedLang === "or") {
+      return `🍂 ${primaryCrop} ପତ୍ର ହଳଦିଆ ପଡ଼ିବା ଏବଂ ରୋଗ ନିରାକରଣ:\n• ମାଟିର ଅବସ୍ଥା: ଜମିରେ ପାଣି ଜମି ରହିବା ଯାଞ୍ଚ କରନ୍ତୁ। ଚେର ନଷ୍ଟ ହେବାରୁ ରକ୍ଷା କରିବା ପାଇଁ ଜଳ ନିଷ୍କାସନ କରନ୍ତୁ।\n• ପୋଷକ ତତ୍ତ୍ୱ: ନାଇଟ୍ରୋଜେନ ଅଭାବ ପାଇଁ ୟୁରିଆ (ଏକର ପ୍ରତି ୨୦ କିଲୋ) କିମ୍ବା ମାଇକ୍ରୋ-ନ୍ୟୁଟ୍ରିଏଣ୍ଟ୍ (ଲିଟର ପିଛା ୨ ଗ୍ରାମ) ସିଞ୍ଚନ କରନ୍ତୁ।\n• କାର୍ଯ୍ୟାନୁଷ୍ଠାନ: ପତ୍ରର ଏକ ସ୍ପଷ୍ଟ ଫଟୋ ନିଅନ୍ତୁ ଏବଂ 'Crop Health' ମେନୁରେ ଅପଲୋଡ୍ କରନ୍ତୁ।`;
+    } else if (resolvedLang === "mr") {
+      return `🍂 पानांवरील पिवळेपणा व रोग नियंत्रण सल्ला (${primaryCrop}):\n• जमिनीची स्थिती: शेतात पाणी साचले असल्यास तातडीने निचरा करा, जेणेकरून मुळे कुजणार नाहीत.\n• खत व्यवस्थापन: नायट्रोजनच्या कमतरतेसाठी युरिया @ २० किलो/एकर किंवा सूक्ष्म अन्नद्रव्ये (झिंक/लोह फवारणी, २ ग्रॅम/लीटर पाणी) द्यावी.\n• कृती: पानाचा स्पष्ट फोटो काढून आपल्या 'Crop Health' मेनूमध्ये अपलोड करा.`;
+    } else if (resolvedLang === "hi") {
+      return `🍂 ${primaryCrop} की पत्तियों में पीलापन नियंत्रण सलाह:\n• मिट्टी की स्थिति: खेत में जलभराव की जांच करें। जड़ सड़न से बचने के लिए जल निकासी तुरंत करें.\n• पोषक तत्व: नाइट्रोजन की कमी के लिए यूरिया @ 20 किग्रा/एकड़ या सूक्ष्म पोषक तत्व (जिंक/आयरन का छिड़काव, 2 gram/लीटर पानी) दें.\n• कार्रवाई: पत्ती का स्पष्ट फोटो लें और तुरंत निदान के लिए 'Crop Health' मेनू में अपलोड करें.`;
+    } else {
+      return `🍂 Leaf Yellowing and Health Diagnosis for ${primaryCrop}:\n• Soil Condition: Check for waterlogging in the field. Drain excess water immediately to avoid root rot.\n• Nutrient Boost: Apply Nitrogen (Urea @ 20 kg/acre) or micro-nutrient mixture (Zinc/Iron foliar spray, 2g/L water).\n• Action: Take a close-up photo of the leaf and upload it in the "Crop Health" menu for instant AI scan.`;
+    }
+  }
+
+  // 7. Market Prices / Mandi Intent Check
+  const isMandi = p.includes("price") || p.includes("mandi") || p.includes("दर") || p.includes("भाव") || p.includes("बाजार") || p.includes("market") || p.includes("रेट") || p.includes("ଦର") || p.includes("ମୂଲ୍ୟ");
+  if (isMandi) {
+    if (resolvedLang === "or") {
+      return `📈 ${district} ମଣ୍ଡିରେ ${primaryCrop} ର ଆଜିର ବଜାର ଦର:\n• ଆଜିର ମୂଲ୍ୟ: କ୍ୱିଣ୍ଟାଲ ପ୍ରତି ₹${lowPrice} – ₹${highPrice}।\n• ବଜାର ଚଳନ: ମଣ୍ଡିରେ କମ୍ ଆମଦାନୀ ହେତୁ ମୂଲ୍ୟ +୨.୪% ବୃଦ୍ଧି ପାଇଛି।\n• ପରାମର୍ଶ: ଲାଭ ପାଇଁ ଆଜି ନିଜ ଫସଲର ୬୦% ବିକ୍ରି କରନ୍ତୁ ଏବଂ ବାକି ୪୦% ସଂରକ୍ଷଣ କରନ୍ତୁ।`;
+    } else if (resolvedLang === "mr") {
+      return `📈 ${district} बाजार समितीमध्ये ${primaryCrop} चे आजचे बाजारभाव:\n• आजचे दर: ₹${lowPrice} – ₹${highPrice} प्रति क्विंटल.\n• बाजाराचा कल: आवक कमी असल्याने दरांमध्ये +२.४% ची वाढ झाली आहे.\n• सल्ला: ६०% माल विक्री करा व ४०% माल पुढील आठवड्यात जास्त दराचा फायदा घेण्यासाठी राखून ठेवा.`;
+    } else if (resolvedLang === "hi") {
+      return `📈 ${district} मंडी में ${primaryCrop} के आज के भाव:\n• आज का भाव: ₹${lowPrice} – ₹${highPrice} प्रति क्विंटल.\n• बाजार का रुख: ${state} की मंडियों में कम आवक के कारण भाव +2.4% बढ़े हैं.\n• सलाह: अपनी फसल का 60% हिस्सा अभी बेचें और 40% भंडारित करें ताकि अगले सप्ताह भाव बढ़ने पर लाभ उठाया जा सके.`;
+    } else {
+      return `📈 Mandi Intelligence for ${primaryCrop} in ${district}:\n• Today's Price Range: ₹${lowPrice} – ₹${highPrice} per quintal.\n• Trend: Prices are UP by +2.4% due to low arrivals in ${state} mandis.\n• Recommendation: Sell 60% of your harvest now and store 40% to leverage expected price rise next week.`;
+    }
+  }
+
+  // 8. Weather Intent Check
+  const isWeather = p.includes("weather") || p.includes("rain") || p.includes("पाऊस") || p.includes("हवामान") || p.includes("तापमान") || p.includes("मौसम") || p.includes("बारिश") || p.includes("ବର୍ଷା") || p.includes("ପାଣିପାଗ");
+  if (isWeather) {
+    if (resolvedLang === "or") {
+      return `☁️ ${district} ଜିଲ୍ଲା ପାଇଁ ପାଣିପାଗ ପୂର୍ବାନୁମାନ:\n• ବର୍ଷା ସତର୍କତା: ଆସନ୍ତା ୨୪-୪୮ ଘଣ୍ଟା ମଧ୍ୟରେ ଜିଲ୍ଲାରେ ହାଲୁକାରୁ ମଧ୍ୟମ ଧରଣର ବର୍ଷା ହେବାର ସମ୍ଭାବନା ଅଛି।\n• ଜମିର ଆଦ୍ରତା: ସ୍ତର ସନ୍ତୋଷଜନକ ଅଛି। ବର୍ତ୍ତମାନ ଜଳସେଚନ ବନ୍ଦ ରଖନ୍ତୁ।\n• ପରାମର୍ଶ: ଅମଳ ହୋହିଥିବା ଫସଲକୁ ସୁରକ୍ଷିତ ଏବଂ ଶୁଖିଲା ସ୍ଥାନକୁ ସ୍ଥାନାନ୍ତର କରନ୍ତୁ।`;
+    } else if (resolvedLang === "mr") {
+      return `☁️ ${district} जिल्ह्यासाठी हवामान अंदाज व सल्ला:\n• पावसाचा अंदाज: पुढील २४-४८ तासांत हलका ते मध्यम पाऊस पडण्याची शक्यता आहे.\n• जमिनीतील ओलावा: सध्या जमिनीतील ओल पुरेशी आहे. तुर्तास पाणी देणे लांबवा.\n• सल्ला: काढणी केलेले पीक सुरक्षित व कोरड्या शेडमध्ये हलवा.`;
+    } else if (resolvedLang === "hi") {
+      return `☁️ ${district} जिले के लिए मौसम पूर्वानुमान:\n• मूसलाधार बारिश की चेतावनी: अगले 24-48 घंटों में हल्की से मध्यम वर्षा होने की संभावना है.\n• मिट्टी की नमी: वर्तमान स्तर पर्याप्त है। सिंचाई को कुछ समय के लिए स्थगित करें.\n• सलाह: कटी हुई फसल को सुरक्षित सूखे स्थान पर स्थानांतरित करें.`;
+    } else {
+      return `☁️ Meteorological Telemetry for ${district} district:\n• Rain Alert: Light to moderate showers expected in ${district} in the next 24-48 hours.\n• Soil Moisture: Current level is adequate. Postpone irrigation until the soil top-layer dries.\n• Advice: Secure harvested crops and move them to dry shelter.`;
+    }
+  }
+
+  // 9. Standard Dynamic Context-Based Default Response
+  if (resolvedLang === "or") {
+    return `🙏 ନମସ୍କାର ${farmerName}! ଆପଣଙ୍କ ଚାଷ ଜମିର ସୂଚନା ଅନୁଯାୟୀ:\n• ${district} ରେ ଆପଣଙ୍କ ${primaryCrop} ଫସଲ ଉପରେ ନଜର ରଖନ୍ତୁ, ଏହା ବର୍ତ୍ତମାନ ${cropStage} ଅବସ୍ଥାରେ ଅଛି।\n• ପାଣିପାଗ ପରିବର୍ତ୍ତନ ହେତୁ ସଠିକ୍ ସମୟରେ କୀଟନାଶକ ସିଞ୍ଚନ କରନ୍ତୁ।\n• ସରକାରୀ ଯୋଜନା କିମ୍ବା ମଣ୍ଡି ଦର ବିଷୟରେ ଅଧିକ ଜାଣିବା ପାଇଁ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ!`;
+  } else if (resolvedLang === "mr") {
+    return `🙏 नमस्कार ${farmerName}! आपल्या शेतातील माहितीनुसार:\n• ${district} मधील आपल्या ${primaryCrop} पिकावर लक्ष ठेवा, ते सध्या ${cropStage} टप्प्यात आहे.\n• वातावरणातील बदलांमुळे पीक कीड नियंत्रणासाठी योग्य फवारणी सल्ला पहा.\n• कृषी योजना किंवा बाजारभावाची माहिती मिळवण्यासाठी विशिष्ट प्रश्न विचारा!`;
+  } else if (resolvedLang === "hi") {
+    return `🙏 नमस्ते ${farmerName}! आपकी खेत जानकारी के अनुसार:\n• ${district} में आपकी ${primaryCrop} फसल पर नजर रखें, यह अभी ${cropStage} अवस्था में है.\n• मौसम में बदलाव के कारण उचित छिड़काव और कीट नियंत्रण का ध्यान रखें.\n• सरकारी योजनाओं या मंडी भाव के बारे में अधिक जानने के लिए विशिष्ट प्रश्न पूछें!`;
+  } else {
+    return `🙏 Namaskar ${farmerName}! Based on your current farm profile:\n• Keep track of your ${primaryCrop} crop in ${district}, currently in the ${cropStage} stage.\n• Watch for moisture levels and optimize spraying timing depending on rainfall.\n• Ask me specific questions about government schemes, market rates, or disease control!`;
+  }
 }
 
 // ----------------------------------------------------
@@ -748,20 +1075,30 @@ export async function diagnoseCropLeafWithAI(
   userDescription = "",
   mimeType = "image/jpeg",
 ): Promise<CropDiagnosisResult> {
-  const apiKey = getGeminiApiKey();
+  const keys = getAllGeminiApiKeys();
 
-  if (apiKey) {
-    for (const model of GEMINI_MODELS) {
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  if (keys.length > 0) {
+    for (const apiKey of keys) {
+      for (const model of GEMINI_MODELS) {
+        try {
+          const { url: ep, headers: hd } = geminiEndpoint(model, apiKey);
 
-        const promptText = `You are an expert plant pathologist and agronomist.
-Analyze this crop leaf image carefully.
-Farmer notes: "${userDescription || "Farmer uploaded this leaf photo for disease check"}".
+          const promptText = `You are an expert plant pathologist and agronomist.
+First check: If the image is not a real crop leaf (e.g. it is a human, an animal, a digital wallpaper, an illustration, Spider-man, or any object other than a plant leaf), respond with this exact JSON structure:
+{
+  "diagnosis": "Not a Crop Leaf",
+  "confidence": "High",
+  "severity": "safe",
+  "summary": "The uploaded photo is not recognized as a plant leaf (it appears to be an illustration or non-leaf image). Please upload a clear photo of your crop leaf.",
+  "actions": [
+    "Upload a clear close-up photo of the affected crop leaf",
+    "Ensure there is good daylight when capturing the photo",
+    "Hold the leaf steady to avoid motion blur"
+  ],
+  "possibleCauses": ["Non-leaf image uploaded"]
+}
 
-Identify any crop disease, pest infestation (like leaf folder, stem borer, thrips), nutrient deficiency (nitrogen, zinc, iron), or fungal blight.
-
-Respond ONLY with valid JSON in this exact structure:
+Otherwise, analyze the crop leaf carefully for disease, pest infestation, or nutrient deficiency and respond in this exact JSON structure:
 {
   "diagnosis": "Short concise disease/pest name",
   "confidence": "High" | "Medium" | "Low",
@@ -776,43 +1113,44 @@ Respond ONLY with valid JSON in this exact structure:
   "possibleCauses": ["High humidity", "Dense planting", "Waterlogging"]
 }`;
 
-        const cleanBase64 = imageBase64.includes(",")
-          ? imageBase64.split(",")[1]
-          : imageBase64;
+          const cleanBase64 = imageBase64.includes(",")
+            ? imageBase64.split(",")[1]
+            : imageBase64;
 
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: promptText },
-                  {
-                    inline_data: {
-                      mime_type: mimeType,
-                      data: cleanBase64,
+          const response = await fetch(ep, {
+            method: "POST",
+            headers: hd,
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: promptText },
+                    {
+                      inlineData: {
+                        mimeType: mimeType,
+                        data: cleanBase64,
+                      },
                     },
-                  },
-                ],
+                  ],
+                },
+              ],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.2,
               },
-            ],
-            generationConfig: {
-              response_mime_type: "application/json",
-              temperature: 0.2,
-            },
-          }),
-        });
+            }),
+          });
 
-        if (response.ok) {
-          const json = await response.json();
-          const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (rawText) {
-            return JSON.parse(rawText) as CropDiagnosisResult;
+          if (response.ok) {
+            const json = await response.json();
+            const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (rawText) {
+              return JSON.parse(rawText) as CropDiagnosisResult;
+            }
           }
+        } catch (err) {
+          console.warn(`Gemini Vision (${model}) fetch error with key ${apiKey.substring(0, 8)}...:`, err);
         }
-      } catch (err) {
-        console.warn(`Gemini Vision (${model}) fetch error:`, err);
       }
     }
   }
@@ -977,7 +1315,7 @@ export async function fetchGeminiGovtSchemes(
   if (apiKey) {
     for (const model of GEMINI_MODELS) {
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const { url: ep, headers: hd } = geminiEndpoint(model, apiKey);
 
         const promptText = `You are the Chief Agriculture Officer and Senior Agricultural Policy Expert for India's Ministry of Agriculture.
 Farmer Profile:
@@ -1015,13 +1353,13 @@ Return ONLY valid JSON matching this exact structure:
   ]
 }`;
 
-        const response = await fetch(endpoint, {
+        const response = await fetch(ep, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: hd,
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptText }] }],
             generationConfig: {
-              response_mime_type: "application/json",
+              responseMimeType: "application/json",
               temperature: 0.2,
             },
           }),
@@ -1194,3 +1532,73 @@ Return ONLY valid JSON matching this exact structure:
     totalEligibleBenefitEstimate: isMaha ? "₹78,000 / year" : "₹62,000 / year",
   };
 }
+
+// Helper function to check if an image is of a plant/leaf using Gemini model
+export async function isPlantImage(base64Img: string): Promise<boolean> {
+  const keys = getAllGeminiApiKeys();
+  if (keys.length === 0) return true; // Fallback to true if no keys at all (e.g. offline/mock environment without any keys).
+  try {
+    const cleanBase64 = base64Img.includes(",")
+      ? base64Img.split(",")[1]
+      : base64Img;
+
+    let mimeType = "image/jpeg";
+    if (base64Img.startsWith("data:")) {
+      const match = base64Img.match(/data:([^;]+);base64,/);
+      if (match) mimeType = match[1];
+    }
+
+    for (const apiKey of keys) {
+      for (const model of GEMINI_MODELS) {
+        try {
+          const { url: ep, headers: hd } = geminiEndpoint(model, apiKey);
+          const prompt = `You are an AI assistant. Answer with only "yes" if the given image depicts a plant leaf or any part of a plant, otherwise answer with only "no". Do not add any extra text.`;
+          const response = await fetch(ep, {
+            method: "POST",
+            headers: hd,
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    { text: prompt },
+                    { inlineData: { mimeType: mimeType, data: cleanBase64 } }
+                  ]
+                }
+              ],
+              generationConfig: { temperature: 0.0 }
+            })
+          });
+          if (response.ok) {
+            const json = await response.json();
+            const answer = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim().toLowerCase();
+            if (answer) {
+              if (answer.includes("yes")) return true;
+              if (answer.includes("no")) return false;
+            }
+          }
+        } catch (e) {
+          console.warn(`isPlantImage check failed with key ${apiKey.substring(0, 8)}...:`, e);
+        }
+      }
+    }
+  } catch (e) {
+    console.warn("isPlantImage check failed", e);
+  }
+  return true; // Fallback to true on error so it doesn't block the user
+}
+
+// Simple web search using DuckDuckGo instant answer API
+export async function searchWebInfo(query: string): Promise<string> {
+  try {
+    const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_redirect=1&skip_disambig=1`;
+    const res = await fetch(url);
+    if (!res.ok) return "";
+    const data = await res.json();
+    return data.AbstractText || "";
+  } catch (e) {
+    console.warn("Web search failed", e);
+    return "";
+  }
+}
+

@@ -13,7 +13,7 @@ import {
   type LiveWeatherPlan,
 } from "@/lib/public-apis";
 import { useFarmer } from "@/context/FarmerContext";
-import { translate } from "@/lib/i18n";
+import { translate, translateDynamicSentence, getLanguageCode } from "@/lib/i18n";
 
 export const Route = createFileRoute("/farmer/home")({
   head: () => ({
@@ -64,14 +64,19 @@ function FarmerHome() {
     farmer.state || "Maharashtra",
   );
 
-  const weatherHeadline =
+  const weatherHeadline = translateDynamicSentence(
     weather?.headline ||
-    `Rain forecast update for ${farmerLocation.split(",")[0]}.`;
-  const weatherActions = weather?.actions || [
-    "🌾 Walk your fields in the morning and inspect crop leaves",
-    "💧 Check soil moisture before irrigating",
-    "🚜 Ensure field drainage channels are open",
-  ];
+      `Rain forecast update for ${farmerLocation.split(",")[0]}.`,
+    lang,
+  );
+
+  const weatherActions = (
+    weather?.actions || [
+      "🌾 Walk your fields in the morning and inspect crop leaves",
+      "💧 Check soil moisture before irrigating",
+      "🚜 Ensure field drainage channels are open",
+    ]
+  ).map((action) => translateDynamicSentence(action, lang));
 
   const handleListenAdvice = () => {
     if (isSpeaking) {
@@ -82,9 +87,14 @@ function FarmerHome() {
 
     setIsSpeaking(true);
     const greetingWord = translate("Namaskar", lang);
-    const textToSpeak = `${greetingWord} ${farmer.name || "Kisan"}. ${nextBestAction.title}. ${nextBestAction.why}. Weather for ${farmerLocation.split(",")[0]}: ${weatherHeadline}`;
+    const nextActionTitle = translateDynamicSentence(nextBestAction.title, lang);
+    const nextActionWhy = translateDynamicSentence(nextBestAction.why, lang);
+    const weatherPrefix = translate("Weather", lang);
+    const locationPart = farmerLocation.split(",")[0];
+    const textToSpeak = `${greetingWord} ${farmer.name || "Kisan"}. ${nextActionTitle}. ${nextActionWhy}. ${weatherPrefix} ${locationPart}: ${weatherHeadline}`;
 
-    speakText(textToSpeak, "hi-IN", () => {
+    const speakLang = getLanguageCode(lang);
+    speakText(textToSpeak, speakLang, () => {
       setIsSpeaking(false);
     });
   };
@@ -116,10 +126,10 @@ function FarmerHome() {
           {translate("Your Next Best Action", lang)}
         </p>
         <p className="mt-3 font-display text-2xl font-bold leading-snug text-foreground sm:text-3xl">
-          {nextBestAction.icon} {nextBestAction.title}
+          {nextBestAction.icon} {translateDynamicSentence(nextBestAction.title, lang)}
         </p>
         <p className="mt-3 text-sm font-semibold text-muted-foreground">
-          {nextBestAction.window}
+          {translateDynamicSentence(nextBestAction.window, lang)}
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Btn onClick={() => setShowWhy((v) => !v)}>
@@ -147,7 +157,7 @@ function FarmerHome() {
         </div>
         {showWhy && (
           <p className="mt-4 rounded-xl bg-card px-4 py-3 text-sm text-foreground">
-            {nextBestAction.why}
+            {translateDynamicSentence(nextBestAction.why, lang)}
           </p>
         )}
       </Card>
@@ -190,12 +200,11 @@ function FarmerHome() {
             ).map((cropName) => (
               <div key={cropName} className="rounded-xl bg-secondary/60 p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="font-semibold text-foreground">{cropName}</p>
-                  <StatusPill status="safe">Good Health</StatusPill>
+                  <p className="font-semibold text-foreground">{translate(cropName, lang)}</p>
+                  <StatusPill status="safe">{translate("Good Health", lang)}</StatusPill>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Stage: {farmer.cropStage || "Tillering"} · Location:{" "}
-                  {farmer.district || "Local Farm"}
+                  {translateDynamicSentence(`Stage: ${farmer.cropStage || "Tillering"} · Location: ${farmer.district || "Local Farm"}`, lang)}
                 </p>
               </div>
             ))}
@@ -211,13 +220,13 @@ function FarmerHome() {
         {/* Dynamic Mandi Prices Card */}
         <Card>
           <h3 className="font-display text-lg font-bold text-foreground">
-            💰 {translate("Market Update", lang)} ({primaryCrop})
+            💰 {translate("Market Update", lang)} ({translate(primaryCrop, lang)})
           </h3>
           <p className="mt-3 font-display text-2xl font-bold text-foreground">
-            {market.price}
+            {translateDynamicSentence(market.price, lang)}
           </p>
-          <p className="text-sm font-semibold text-safe">{market.change}</p>
-          <p className="mt-2 text-sm text-muted-foreground">{market.meaning}</p>
+          <p className="text-sm font-semibold text-safe">{translateDynamicSentence(market.change, lang)}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{translateDynamicSentence(market.meaning, lang)}</p>
           <Link
             to="/farmer/market"
             className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary"
@@ -261,8 +270,7 @@ function FarmerHome() {
             🎙️ {translate("Ask Your Farm Assistant", lang)}
           </h3>
           <p className="mt-2 text-sm text-primary-foreground/80">
-            Speak or type in your language. Krishi Mitra answers in simple
-            words.
+            {translate("Speak or type in your language. Krishi Mitra answers in simple words.", lang)}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {assistantSuggestions.map((q) => (
