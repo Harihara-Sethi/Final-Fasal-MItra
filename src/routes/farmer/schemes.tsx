@@ -43,7 +43,7 @@ export const Route = createFileRoute("/farmer/schemes")({
   component: GovtSchemesPage,
 });
 
-export function GovtSchemesPage() {
+function GovtSchemesPage() {
   const { farmer } = useFarmer();
   const lang = farmer.language;
 

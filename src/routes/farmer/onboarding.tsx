@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FarmerLoginPortal } from "@/routes/farmer/login";
+import { FarmerLoginPortal } from "@/components/FarmerLoginPortal";
 
 export const Route = createFileRoute("/farmer/onboarding")({
   head: () => ({

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/officer/farmers")({
   component: OfficerFarmersPage,
 });
 
-export function OfficerFarmersPage() {
+function OfficerFarmersPage() {
   const { officer, realtimeFarmers } = useOfficer();
   const [search, setSearch] = useState("");
   const [selectedCrop, setSelectedCrop] = useState("all");

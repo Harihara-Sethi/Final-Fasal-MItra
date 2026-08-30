@@ -209,26 +209,7 @@ function Assistant() {
       subtitle="🎙️ AI farm assistant in your language"
     >
       {/* Top Status & Language Bar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 font-semibold text-primary">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            Google Gemini AI Active
-          </span>
-          <button
-            onClick={() => setShowKeyInput(!showKeyInput)}
-            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 font-semibold transition-all ${
-              typeof window !== "undefined" && localStorage.getItem("fasal_gemini_api_key")
-                ? "border-green-500 bg-green-500/10 text-green-600 dark:text-green-400"
-                : "border-border hover:bg-secondary text-muted-foreground"
-            }`}
-            title="Configure Gemini API Key"
-          >
-            <Key className="h-3.5 w-3.5" />
-            {typeof window !== "undefined" && localStorage.getItem("fasal_gemini_api_key") ? "Key Active" : "Set API Key"}
-          </button>
-        </div>
-
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2 text-xs">
         <div className="flex items-center gap-1.5">
           <span className="text-muted-foreground font-medium">
             Voice Language:
@@ -245,59 +226,6 @@ function Assistant() {
           </select>
         </div>
       </div>
-
-      {/* API Key Configuration Panel */}
-      {showKeyInput && (
-        <div className="mb-4 rounded-xl border border-border bg-card p-3.5 shadow-sm transition-all animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-              <Key className="h-3.5 w-3.5 text-primary" />
-              Configure Google Gemini API Key
-            </span>
-            <button
-              onClick={() => setShowKeyInput(false)}
-              className="text-muted-foreground hover:text-foreground rounded-lg p-0.5"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="text-[11px] text-muted-foreground mb-3 leading-normal">
-            To ensure real-time search works correctly, enter your own Gemini API Key (starts with AIzaSy). It is saved locally in your browser.
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="password"
-              placeholder="Paste your Gemini API Key here (AIzaSy...)"
-              value={apiKeyInput}
-              onChange={(e) => setApiKeyInput(e.target.value)}
-              className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-xs outline-none focus:ring-1 focus:ring-ring text-foreground"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setGeminiApiKey(apiKeyInput);
-                setShowKeyInput(false);
-              }}
-              className="h-9 inline-flex items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/95 transition-all"
-            >
-              <Check className="h-3.5 w-3.5" /> Save
-            </button>
-            {typeof window !== "undefined" && localStorage.getItem("fasal_gemini_api_key") && (
-              <button
-                type="button"
-                onClick={() => {
-                  setGeminiApiKey("");
-                  setApiKeyInput("");
-                  setShowKeyInput(false);
-                }}
-                className="h-9 inline-flex items-center gap-1 rounded-lg border border-destructive/30 hover:border-destructive hover:bg-destructive/10 px-3 text-xs font-semibold text-destructive transition-all"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       <Card className="flex h-[65vh] flex-col overflow-hidden">
         {/* Chat History Messages */}

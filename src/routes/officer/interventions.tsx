@@ -21,7 +21,7 @@ export const Route = createFileRoute("/officer/interventions")({
   component: OfficerInterventionsPage,
 });
 
-export function OfficerInterventionsPage() {
+function OfficerInterventionsPage() {
   const { officer } = useOfficer();
   const [interventionsList, setInterventionsList] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState("");

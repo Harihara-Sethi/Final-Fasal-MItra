@@ -44,7 +44,7 @@ export const Route = createFileRoute("/officer/login")({
   component: OfficerLoginPortal,
 });
 
-export function OfficerLoginPortal() {
+function OfficerLoginPortal() {
   const [mode, setMode] = useState<"choice" | "login" | "signup">("choice");
 
   // Login form state

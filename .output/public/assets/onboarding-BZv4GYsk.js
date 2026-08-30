@@ -1,1 +1,0 @@
-import{B as e}from"./sprout-CgjvnLdA.js";import{t}from"./login-7ux66fQn.js";var n=e();function r(){return(0,n.jsx)(t,{})}export{r as component};

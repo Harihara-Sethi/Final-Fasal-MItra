@@ -20,7 +20,7 @@ export const Route = createFileRoute("/officer/advisories")({
   component: OfficerAdvisoriesPage,
 });
 
-export function OfficerAdvisoriesPage() {
+function OfficerAdvisoriesPage() {
   const { officer, advisoriesList, sendBroadcastAdvisory } = useOfficer();
 
   const [title, setTitle] = useState("");

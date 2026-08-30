@@ -1,6 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { GovtSchemesPage } from "./schemes";
 
 export const Route = createFileRoute("/farmer/help")({
   head: () => ({
@@ -21,5 +20,12 @@ function HelpRedirect() {
     navigate({ to: "/farmer/schemes" }).catch(() => {});
   }, [navigate]);
 
-  return <GovtSchemesPage />;
+  return (
+    <div className="flex h-screen items-center justify-center bg-background">
+      <div className="text-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto"></div>
+        <p className="mt-4 text-sm font-medium text-muted-foreground">Redirecting to government schemes...</p>
+      </div>
+    </div>
+  );
 }

@@ -268,6 +268,8 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
             return merged;
           });
         }
+      }, (error) => {
+        console.warn("Firestore snapshot listener failed for 'farmers' collection (using Local Storage fallback):", error.message);
       });
       return () => unsub();
     } catch (e) {
@@ -295,6 +297,8 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
 
         // Sort by id descending so newest incidents are first
         setIncidents(cleanList.sort((a, b) => b.id.localeCompare(a.id)));
+      }, (error) => {
+        console.warn("Firestore snapshot listener failed for 'incidents' collection (using Local Storage fallback):", error.message);
       });
 
       // Listen to advisories collection
@@ -310,6 +314,8 @@ export function OfficerProvider({ children }: { children: ReactNode }) {
         );
 
         setAdvisoriesList(cleanAdv.sort((a, b) => b.id.localeCompare(a.id)));
+      }, (error) => {
+        console.warn("Firestore snapshot listener failed for 'advisories' collection (using Local Storage fallback):", error.message);
       });
 
       return () => {

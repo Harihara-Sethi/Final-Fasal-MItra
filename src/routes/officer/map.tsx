@@ -88,7 +88,7 @@ const blockNodes: BlockMapNode[] = [
   },
 ];
 
-export function OfficerDistrictMapPage() {
+function OfficerDistrictMapPage() {
   const { officer } = useOfficer();
   const [selectedBlock, setSelectedBlock] = useState<BlockMapNode>(blockNodes[0]);
   const [activeLayer, setActiveLayer] = useState<"all" | "pest" | "weather" | "prices">("all");

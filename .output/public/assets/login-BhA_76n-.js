@@ -1,0 +1,1 @@
+import{t as e}from"./FarmerLoginPortal-BhAW30yW.js";var t=e;export{t as component};

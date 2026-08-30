@@ -22,7 +22,7 @@ export const Route = createFileRoute("/officer/alerts")({
   component: OfficerAlertsPage,
 });
 
-export function OfficerAlertsPage() {
+function OfficerAlertsPage() {
   const { officer, riskClusters, incidents, resolveIncident } = useOfficer();
   const [selectedSeverity, setSelectedSeverity] = useState<string>("all");
 

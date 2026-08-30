@@ -39,7 +39,7 @@ export const Route = createFileRoute("/officer/dashboard")({
   component: OfficerDashboardPage,
 });
 
-export function OfficerDashboardPage() {
+function OfficerDashboardPage() {
   const {
     officer,
     incidents,

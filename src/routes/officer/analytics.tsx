@@ -19,7 +19,7 @@ export const Route = createFileRoute("/officer/analytics")({
   component: OfficerAnalyticsPage,
 });
 
-export function OfficerAnalyticsPage() {
+function OfficerAnalyticsPage() {
   const { officer } = useOfficer();
 
   return (

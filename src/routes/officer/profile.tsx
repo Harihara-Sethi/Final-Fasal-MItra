@@ -22,7 +22,7 @@ export const Route = createFileRoute("/officer/profile")({
   component: OfficerProfilePage,
 });
 
-export function OfficerProfilePage() {
+function OfficerProfilePage() {
   const { officer, logoutOfficer } = useOfficer();
   const navigate = useNavigate();
 
